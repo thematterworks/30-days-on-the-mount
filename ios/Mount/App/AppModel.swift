@@ -137,6 +137,11 @@ final class AppModel {
             pendingGroup = PreviewTogetherService.sampleGroupID
             isProfilePresented = true
         }
+        if arguments.contains("-previewNotifications") {
+            // Asks for notification permission, so pushes sent with
+            // `simctl push` can be tapped in the simulator.
+            Task { await notifications.requestAuthorization() }
+        }
         if let index = arguments.firstIndex(of: "-previewStory"), arguments.indices.contains(index + 1),
            let day = Int(arguments[index + 1]) {
             storyRoute = StoryRoute(dayNumber: day)

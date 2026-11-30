@@ -65,31 +65,41 @@ final class NotificationCoordinator: NSObject, UNUserNotificationCenterDelegate 
     }
     #endif
 
+    // The completion-handler forms, not the async ones: an async delegate
+    // method finishes on a background thread, and UIKit aborts the app when
+    // a tapped notification's completion arrives off the main thread.
+
     nonisolated func userNotificationCenter(
         _ center: UNUserNotificationCenter,
-        willPresent notification: UNNotification
-    ) async -> UNNotificationPresentationOptions {
-        [.banner, .sound]
+        willPresent notification: UNNotification,
+        withCompletionHandler completionHandler: @escaping (UNNotificationPresentationOptions) -> Void
+    ) {
+        completionHandler([.banner, .sound])
     }
 
     nonisolated func userNotificationCenter(
         _ center: UNUserNotificationCenter,
-        didReceive response: UNNotificationResponse
-    ) async {
-        // Pull out plain values before hopping to the main actor; the
+        didReceive response: UNNotificationResponse,
+        withCompletionHandler completionHandler: @escaping () -> Void
+    ) {
+        // Pull out plain values before hopping to the main thread; the
         // response object itself is not Sendable.
         let action = response.actionIdentifier
         let replyText = (response as? UNTextInputNotificationResponse)?.userText
         let userInfo = response.notification.request.content.userInfo
         let dayNumber = userInfo["dayNumber"] as? Int
         let link = (userInfo["link"] as? String).flatMap(URL.init(string:)).flatMap(DeepLink.init(url:))
+        nonisolated(unsafe) let done = completionHandler
 
-        await MainActor.run {
-            if action == Self.replyAction, let replyText {
-                onReply?(replyText, dayNumber)
-            } else if action == UNNotificationDefaultActionIdentifier, let link {
-                onOpen?(link)
+        DispatchQueue.main.async {
+            MainActor.assumeIsolated {
+                if action == Self.replyAction, let replyText {
+                    self.onReply?(replyText, dayNumber)
+                } else if action == UNNotificationDefaultActionIdentifier, let link {
+                    self.onOpen?(link)
+                }
             }
+            done()
         }
     }
 }
