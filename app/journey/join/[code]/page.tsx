@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import { APP_STORE_URL } from "@/lib/app-store";
 import { InviteExperience } from "@/components/invite/InviteExperience";
 import { inviteFonts } from "@/components/invite/fonts";
 import "@/components/invite/invite.css";
@@ -46,7 +47,7 @@ export default async function JoinPage({ params }: PageProps<"/journey/join/[cod
         groupName={group.name}
         members={group.members}
         code={code}
-        appStoreURL={process.env.NEXT_PUBLIC_APP_STORE_URL || null}
+        appStoreURL={APP_STORE_URL}
       />
     </div>
   );

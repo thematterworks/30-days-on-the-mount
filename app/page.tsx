@@ -4,6 +4,7 @@ import { SitePage } from "@/components/site/SitePage";
 import { Reveal } from "@/components/site/Reveal";
 import { bareDayTitle } from "@/lib/messaging";
 import { getSupabaseAdmin } from "@/lib/supabase/server";
+import { APP_STORE_ID, APP_STORE_URL } from "@/lib/app-store";
 
 export const metadata: Metadata = {
   title: "30 Days on the Mount — Thirty days in the words of Jesus",
@@ -13,6 +14,8 @@ export const metadata: Metadata = {
     title: "30 Days on the Mount",
     description: "Thirty days in the words of Jesus. For the curious, the doubting, and the devoted.",
   },
+  // Safari on iPhone offers the app above the page.
+  itunes: { appId: APP_STORE_ID },
 };
 
 // The day titles change rarely; an hour is fresh enough.
@@ -34,14 +37,14 @@ async function dayTitles(): Promise<string[]> {
 /**
  * 30daysonthemount.com: the journey's front door, in the app's world. It
  * welcomes believers and seekers alike, says plainly what the journey is
- * and how it works, and why living these words matters — then the two ways
- * to begin. The text-message opt-in and its full disclosure live in
+ * and how it works, and why living these words matters — then how to begin.
+ * The app is the main way in; text messages remain for anyone without an
+ * iPhone or who'd rather. The text-message opt-in and its full disclosure live in
  * "Begin": this page is a registered consent surface for the SMS program,
  * so that wording must stay intact (see the business-identity note).
  */
 export default async function LandingPage() {
   const titles = await dayTitles();
-  const appStoreURL = process.env.NEXT_PUBLIC_APP_STORE_URL || null;
 
   return (
     <SitePage>
@@ -62,9 +65,13 @@ export default async function LandingPage() {
             Thirty days in the words of Jesus, for the curious, the doubting, the devoted, and everyone in between.
           </p>
           <div className="site-rise mt-11 flex flex-col items-center gap-3 sm:flex-row" style={{ animationDelay: "1.6s" }}>
-            <a href="#begin" className="site-button site-button-primary">Begin the journey</a>
+            <a href={APP_STORE_URL} className="site-button site-button-primary">Download the app</a>
             <a href="#how" className="site-button site-button-quiet">How it works</a>
           </div>
+          <p className="site-rise mt-5 text-sm text-white/60" style={{ animationDelay: "1.8s" }}>
+            Free on iPhone. No iPhone?{" "}
+            <a href="#begin" className="text-[var(--site-peach)] underline underline-offset-4">Begin by text</a>.
+          </p>
         </section>
 
         {/* The scene */}
@@ -142,7 +149,7 @@ export default async function LandingPage() {
                 <p className="site-eyebrow">How it works</p>
                 <h2 className="site-display mt-5 text-4xl leading-tight sm:text-5xl">Each day, three quiet moments</h2>
                 <p className="site-serif mt-5 max-w-xl text-lg leading-relaxed text-white/80">
-                  About ten minutes in the morning, and two small invitations to carry it through your day.
+                  All in the app: about ten minutes in the morning, and two small invitations to carry it through your day.
                 </p>
               </Reveal>
               <dl className="mt-12 space-y-0">
@@ -164,6 +171,9 @@ export default async function LandingPage() {
                   Along the way: a companion to talk anything through, by voice or in writing; the whole Bible, with a study of
                   any verse; quiet music for the reading; and a Focus mode that keeps the rest of your phone at bay.
                 </p>
+              </Reveal>
+              <Reveal>
+                <a href={APP_STORE_URL} className="site-button site-button-primary mt-8">Download the app</a>
               </Reveal>
             </div>
             <Reveal delay={200} className="mx-auto">
@@ -280,20 +290,16 @@ export default async function LandingPage() {
             <MountainMark width={120} className="mx-auto opacity-90" />
             <h2 className="site-display mt-10 text-[2.8rem] leading-[1.05] sm:text-6xl">You don&apos;t have to be ready. Only willing to begin.</h2>
             <p className="site-serif mx-auto mt-6 max-w-xl text-lg leading-relaxed text-white/80">
-              {appStoreURL
-                ? "The journey is free, and it begins today: in the app, or by text message."
-                : "The journey is free, and it begins today. Send one word, and your first morning is on its way."}
+              The journey is free, and it begins today. Download the app, and your first morning is waiting.
             </p>
           </Reveal>
           <Reveal delay={150}>
             <div className="mt-11 flex flex-col items-center justify-center gap-3 sm:flex-row">
-              {appStoreURL ? (
-                <a href={appStoreURL} className="site-button site-button-primary">
-                  Get the app
-                </a>
-              ) : null}
-              <a href={`sms:${SMS_NUMBER}&body=START`} className={`site-button ${appStoreURL ? "site-button-quiet" : "site-button-primary"}`}>
-                Begin by text: send START
+              <a href={APP_STORE_URL} className="site-button site-button-primary">
+                Download on the App Store
+              </a>
+              <a href={`sms:${SMS_NUMBER}&body=START`} className="site-button site-button-quiet">
+                No iPhone? Begin by text
               </a>
             </div>
           </Reveal>

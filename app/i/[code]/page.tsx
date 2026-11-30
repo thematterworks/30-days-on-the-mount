@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import { APP_STORE_URL } from "@/lib/app-store";
 import { InviteExperience } from "@/components/invite/InviteExperience";
 import { inviteFonts } from "@/components/invite/fonts";
 import "@/components/invite/invite.css";
@@ -26,7 +27,7 @@ export default async function PersonalInvitePage({ params }: PageProps<"/i/[code
         kind="personal"
         inviterName={inviter?.firstName ?? null}
         inviterDay={inviter?.currentDay ?? null}
-        appStoreURL={process.env.NEXT_PUBLIC_APP_STORE_URL || null}
+        appStoreURL={APP_STORE_URL}
       />
     </div>
   );

@@ -48,6 +48,7 @@
 .site-button:active { transform: scale(0.98); }
 .site-button-primary { background: var(--site-peach); color: var(--site-navy); }
 .site-button-primary:hover { background: #f9dac3; }
+.site-button-small { min-height: 38px; padding: 0 1rem; font-size: 0.95rem; white-space: nowrap; flex-shrink: 0; }
 .site-button-quiet { border: 1px solid rgb(246 205 175 / 0.55); color: var(--site-peach); }
 .site-button-quiet:hover { border-color: var(--site-peach); }
 

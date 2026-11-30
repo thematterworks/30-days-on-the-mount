@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import { Fraunces } from "next/font/google";
+import { APP_STORE_ID } from "@/lib/app-store";
 import "./journey.css";
 
 // Display serif for the sanctuary — day titles, scripture, the Hook. Its
@@ -15,6 +16,8 @@ export const metadata: Metadata = {
   title: "30 Days on the Mount",
   // The whole PWA is private (magic-link gated); keep it out of search.
   robots: { index: false, follow: false },
+  // Safari on iPhone offers the app above the page.
+  itunes: { appId: APP_STORE_ID },
 };
 
 /**
