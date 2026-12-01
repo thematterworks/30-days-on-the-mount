@@ -130,6 +130,9 @@ struct GuidedStoryView: View {
                 }
             }
             .scrollTargetLayout()
+            // A touch quicker than the scroll view's normal deceleration,
+            // still gentler than paging's snap.
+            .background(ScrollDeceleration(rate: 0.995))
         }
         .scrollTargetBehavior(GentlePaging())
         .scrollPosition(id: $page)
@@ -167,7 +170,7 @@ struct GuidedStoryView: View {
     private func turn(by direction: Int, count: Int) {
         let next = min(max(index + direction, 0), count - 1)
         guard next != index else { return }
-        withAnimation(.smooth(duration: 0.6)) { page = next }
+        withAnimation(.smooth(duration: 0.5)) { page = next }
     }
 
     @ViewBuilder
@@ -389,7 +392,7 @@ private struct ThresholdView: View {
 }
 
 /// A card a swipe, like paging, but the card eases into place at the scroll
-/// view's normal deceleration instead of paging's quick snap.
+/// view's deceleration (see ScrollDeceleration) instead of paging's quick snap.
 struct GentlePaging: ScrollTargetBehavior {
     func updateTarget(_ target: inout ScrollTarget, context: TargetContext) {
         let height = context.containerSize.height
@@ -400,5 +403,36 @@ struct GentlePaging: ScrollTargetBehavior {
         let landing = (target.rect.minY / height).rounded()
         let page = min(max(landing, from - 1, 0), from + 1, last)
         target.rect.origin.y = page * height
+    }
+}
+
+/// Sets the enclosing UIScrollView's deceleration rate, which SwiftUI doesn't
+/// expose: 0.998 is UIKit's normal, 0.99 its fast. Placed in the scroll
+/// view's content, it finds the scroll view once it's in the hierarchy.
+struct ScrollDeceleration: UIViewRepresentable {
+    let rate: CGFloat
+
+    func makeUIView(context: Context) -> Probe { Probe(rate: rate) }
+    func updateUIView(_ view: Probe, context: Context) { view.rate = rate; view.apply() }
+
+    final class Probe: UIView {
+        var rate: CGFloat
+        init(rate: CGFloat) {
+            self.rate = rate
+            super.init(frame: .zero)
+            isUserInteractionEnabled = false
+        }
+        required init?(coder: NSCoder) { fatalError("init(coder:) is not used") }
+
+        override func didMoveToWindow() {
+            super.didMoveToWindow()
+            apply()
+        }
+
+        func apply() {
+            var view = superview
+            while let current = view, !(current is UIScrollView) { view = current.superview }
+            (view as? UIScrollView)?.decelerationRate = UIScrollView.DecelerationRate(rawValue: rate)
+        }
     }
 }
