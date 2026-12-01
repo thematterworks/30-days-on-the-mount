@@ -83,7 +83,7 @@ private func caption(for attributes: DayActivityAttributes, state: DayActivityAt
 }
 
 private func link(for attributes: DayActivityAttributes, state: DayActivityAttributes.ContentState) -> DeepLink {
-    state.phase == .eveningCheckIn ? .companion : .day(attributes.dayNumber)
+    state.phase == .eveningCheckIn ? .reflect(attributes.dayNumber) : .day(attributes.dayNumber)
 }
 
 private struct LockScreenDayView: View {

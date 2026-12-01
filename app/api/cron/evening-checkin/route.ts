@@ -110,10 +110,12 @@ export async function GET(request: NextRequest) {
       notification: {
         title: `Day ${user.current_day} · Evening`,
         body: smsBody,
-        link: "mount://companion",
+        // Tapping opens the day's reflection page; the notification's reply
+        // field (NotificationCoordinator) still sends an answer to the
+        // companion, like a text would. Versions before mount://day/N/reflect
+        // was understood open the day itself.
+        link: `mount://day/${user.current_day}/reflect`,
         dayNumber: user.current_day,
-        // The notification carries a reply field (NotificationCoordinator);
-        // the answer goes to the companion like a text would.
         category: "EVENING_CHECK_IN",
         collapseId: `evening-${user.current_day}`,
       },

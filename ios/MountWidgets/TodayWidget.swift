@@ -62,12 +62,15 @@ struct TodayWidget: Widget {
                     // Evening is darker and lower-glare: on a nightstand, it
                     // shouldn't light the room.
                     if entry.isEvening {
-                        LinearGradient(colors: [Color(hex: 0x2A2D48), Color(hex: 0x1C1F36)], startPoint: .top, endPoint: .bottom)
+                        ZStack {
+                            LinearGradient(colors: [Color(hex: 0x2C3052), Color(hex: 0x181B30)], startPoint: .top, endPoint: .bottom)
+                            RadialGradient(colors: [Zoe.peach.opacity(0.10), .clear], center: .topTrailing, startRadius: 0, endRadius: 220)
+                        }
                     } else {
                         Zoe.gradient
                     }
                 }
-                .widgetURL(entry.isEvening ? DeepLink.companion.url : DeepLink.day(entry.snapshot.dayNumber).url)
+                .widgetURL(entry.isEvening ? DeepLink.reflect(entry.snapshot.dayNumber).url : DeepLink.day(entry.snapshot.dayNumber).url)
         }
         .configurationDisplayName("Today on the Mount")
         .description("Your day and its practice; the evening question at night.")
@@ -88,26 +91,76 @@ struct TodayWidgetView: View {
         }
     }
 
-    /// The evening question, in dim type. StandBy shows small widgets on the
-    /// nightstand; this is what they show after the check-in hour.
+    /// The evening question. StandBy shows small widgets on the nightstand
+    /// after the check-in hour, so it stays low-glare: soft ink on deep navy,
+    /// the day's name for context, and the question given room to breathe.
+    @ViewBuilder
     private var evening: some View {
-        VStack(alignment: .leading, spacing: 8) {
-            HStack(spacing: 6) {
-                Image(systemName: "moon.stars")
-                Text("Day \(snapshot.dayNumber) · Evening")
+        if family == .systemMedium {
+            HStack(alignment: .top, spacing: 18) {
+                // The same left column as the day widget: where we are today.
+                VStack(alignment: .leading, spacing: 6) {
+                    eveningLabel("Day \(snapshot.dayNumber)")
+                    Text(snapshot.title)
+                        .font(.zoeSerif(.headline))
+                        .foregroundStyle(Zoe.ink.opacity(0.92))
+                        .lineLimit(3)
+                        .minimumScaleFactor(0.85)
+                    Image("MountainLine")
+                        .resizable()
+                        .renderingMode(.template)
+                        .scaledToFit()
+                        .frame(width: 96)
+                        .foregroundStyle(Zoe.peach.opacity(0.55))
+                        .widgetAccentable()
+                        .accessibilityHidden(true)
+                        .padding(.top, 2)
+                    Spacer(minLength: 0)
+                    closeTheDay
+                }
+                .frame(width: 112, alignment: .leading)
+
+                eveningQuestion(size: 18)
+                    .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
             }
-            .font(.zoeLabel)
-            .textCase(.uppercase)
-            .tracking(1.6)
-            .foregroundStyle(Zoe.peach.opacity(0.7))
-            Spacer(minLength: 0)
-            Text(snapshot.eveningPrompt ?? JourneySnapshot.fallbackEveningPrompt)
-                .font(.system(family == .systemMedium ? .title3 : .callout, design: .serif).italic())
-                .foregroundStyle(Zoe.ink.opacity(0.7))
-                .minimumScaleFactor(0.7)
-                .lineLimit(5)
+        } else {
+            VStack(alignment: .leading, spacing: 8) {
+                eveningLabel("Tonight")
+                Spacer(minLength: 0)
+                eveningQuestion(size: 15)
+            }
+            .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .leading)
         }
-        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .leading)
+    }
+
+    private func eveningLabel(_ text: String) -> some View {
+        HStack(spacing: 5) {
+            Image(systemName: "moon.fill")
+                .font(.system(size: 9))
+            Text(text)
+        }
+        .zoeLabelStyle(Zoe.peach.opacity(0.85))
+        .lineLimit(1)
+        .minimumScaleFactor(0.8)
+    }
+
+    private func eveningQuestion(size: CGFloat) -> some View {
+        Text(snapshot.eveningPrompt ?? JourneySnapshot.fallbackEveningPrompt)
+            .font(.system(size: size, design: .serif).italic())
+            .foregroundStyle(Zoe.ink.opacity(0.9))
+            .lineSpacing(3)
+            .minimumScaleFactor(0.75)
+            .lineLimit(5)
+    }
+
+    /// Tapping the widget opens the day's reflection, where it's closed.
+    private var closeTheDay: some View {
+        HStack(spacing: 4) {
+            Text("Close the day")
+            Image(systemName: "arrow.right")
+        }
+        .font(.system(size: 11, weight: .medium))
+        .foregroundStyle(Zoe.peach.opacity(0.9))
     }
 
     @ViewBuilder

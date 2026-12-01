@@ -29,7 +29,7 @@ struct JourneyProgressTests {
 
 @Suite("Deep links")
 struct DeepLinkTests {
-    @Test(arguments: [DeepLink.day(1), .day(31), .companion])
+    @Test(arguments: [DeepLink.day(1), .day(31), .deeper(4), .reflect(6), .companion])
     func roundTrips(_ link: DeepLink) {
         #expect(DeepLink(url: link.url) == link)
     }

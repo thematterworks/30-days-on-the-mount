@@ -12,8 +12,9 @@ import SwiftUI
 /// breaths before the reading, which can be stepped past at any moment.
 struct GuidedStoryView: View {
     let day: JourneyDay
-    /// Opened from the midday notification: straight to "Going deeper".
-    var startsAtTeaching = false
+    /// Opened from a notification: straight to "Going deeper" (midday) or
+    /// the reflection (evening), past the threshold.
+    var opensAt: StoryScreen?
 
     @Environment(AppModel.self) private var model
     @Environment(\.dismiss) private var dismiss
@@ -59,7 +60,7 @@ struct GuidedStoryView: View {
     /// Returning to a finished day, or an earlier one, goes straight in.
     private var showsThreshold: Bool {
         model.settings.thresholdBreaths
-            && !startsAtTeaching
+            && opensAt == nil
             && day.dayNumber == model.journey.progress.currentDay
             && !model.journey.hasFinished(day.dayNumber)
     }
@@ -146,7 +147,7 @@ struct GuidedStoryView: View {
         .environment(\.briskArrivals, true)
         .sensoryFeedback(.impact(flexibility: .rigid, intensity: 0.75), trigger: index)
         .task {
-            var start = startsAtTeaching ? screens.firstIndex(of: .exegesis) ?? 0 : 0
+            var start = opensAt.flatMap { screens.firstIndex(of: $0) } ?? 0
             #if DEBUG
             if Self.startingCard > 0 { start = Self.startingCard }
             #endif

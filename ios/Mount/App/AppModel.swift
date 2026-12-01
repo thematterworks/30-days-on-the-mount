@@ -16,8 +16,9 @@ final class AppModel {
 
     struct StoryRoute: Identifiable, Hashable {
         let dayNumber: Int
-        /// Opens at "Going deeper" rather than the beginning.
-        var startsAtTeaching = false
+        /// Opens at this screen rather than the beginning: "Going deeper"
+        /// from the midday notification, the reflection from the evening's.
+        var opensAt: StoryScreen?
         var id: Int { dayNumber }
     }
 
@@ -347,7 +348,9 @@ final class AppModel {
             pendingGroup = id
             isProfilePresented = true
         case .deeper(let number):
-            openDay(number) { StoryRoute(dayNumber: number, startsAtTeaching: true) }
+            openDay(number) { StoryRoute(dayNumber: number, opensAt: .exegesis) }
+        case .reflect(let number):
+            openDay(number) { StoryRoute(dayNumber: number, opensAt: .reflection) }
         case .companion:
             // The story is a full-screen cover; it closes so the companion
             // tab is what the participant lands on.

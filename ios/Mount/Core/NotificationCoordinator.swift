@@ -55,7 +55,7 @@ final class NotificationCoordinator: NSObject, UNUserNotificationCenterDelegate 
         content.body = prompt
         content.sound = .default
         content.categoryIdentifier = Self.checkInCategory
-        content.userInfo = ["dayNumber": dayNumber, "link": DeepLink.companion.url.absoluteString]
+        content.userInfo = ["dayNumber": dayNumber, "link": DeepLink.reflect(dayNumber).url.absoluteString]
         let request = UNNotificationRequest(
             identifier: "preview-checkin-\(dayNumber)",
             content: content,
@@ -74,6 +74,11 @@ final class NotificationCoordinator: NSObject, UNUserNotificationCenterDelegate 
         willPresent notification: UNNotification,
         withCompletionHandler completionHandler: @escaping (UNNotificationPresentationOptions) -> Void
     ) {
+        // A soft tap as the banner arrives in the open app: haptics from the
+        // app play even with the ring switch on silent.
+        DispatchQueue.main.async {
+            UIImpactFeedbackGenerator(style: .soft).impactOccurred()
+        }
         completionHandler([.banner, .sound])
     }
 
