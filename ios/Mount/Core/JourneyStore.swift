@@ -111,6 +111,31 @@ final class JourneyStore {
         if let data = try? JSONEncoder().encode(reflections) {
             SharedStore.defaults.set(data, forKey: Self.reflectionsKey)
         }
+        // Having reflected, the day can rest.
+        if dayNumber == progress.currentDay {
+            Task { await liveActivity.rest(dayNumber: dayNumber) }
+        }
+    }
+
+    /// The question the Lock Screen asks in the evening. Soft and open:
+    /// nothing to mark, only an invitation to say how it went.
+    static let eveningQuestion = "How did today go for you?"
+
+    /// Moves today's Live Activity along with the clock when the app opens:
+    /// from the morning's practice to the evening question once the evening
+    /// hour comes, until the participant has reflected. iOS gives the app no
+    /// chance to do this on its own while closed.
+    func updateLiveActivityForTimeOfDay(now: Date = .now, calendar: Calendar = .current) async {
+        guard settings.liveActivities, let today, progress.hasFinishedToday,
+              reflections[today.dayNumber] == nil else { return }
+        let eveningHour = (settings.morningHour + 11) % 24
+        let hour = calendar.component(.hour, from: now)
+        // The evening runs from its hour until the next morning begins.
+        let isEvening = eveningHour > settings.morningHour
+            ? (hour >= eveningHour || hour < settings.morningHour)
+            : (hour >= eveningHour && hour < settings.morningHour)
+        guard isEvening else { return }
+        await liveActivity.beginEveningCheckIn(today, totalDays: totalDays, prompt: Self.eveningQuestion, until: nextMorning(after: now, calendar: calendar))
     }
 
     /// True exactly once per day: the first time today's card is seen after

@@ -28,6 +28,13 @@ struct LiveActivityController: Sendable {
         await show(day: day, totalDays: totalDays, state: .init(phase: .eveningCheckIn, prompt: prompt), until: until)
     }
 
+    /// The participant has reflected: the day settles into rest.
+    func rest(dayNumber: Int) async {
+        for activity in Activity<DayActivityAttributes>.activities where activity.attributes.dayNumber == dayNumber {
+            await activity.update(ActivityContent(state: .init(phase: .rested, prompt: nil), staleDate: activity.content.staleDate))
+        }
+    }
+
     /// Ends any activity left from an earlier day.
     func endDays(before dayNumber: Int) async {
         for activity in Activity<DayActivityAttributes>.activities where activity.attributes.dayNumber < dayNumber {

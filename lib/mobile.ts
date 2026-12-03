@@ -75,11 +75,14 @@ export async function getMobileParticipant(request: Request): Promise<UserRow | 
   const token = header.startsWith("Bearer ") ? header.slice(7).trim() : undefined;
   const session = await verifyParticipantSessionToken(token);
   if (!session) return null;
-  const { data: user } = await getSupabaseAdmin()
+  const { data: user, error } = await getSupabaseAdmin()
     .from("users")
     .select("*")
     .eq("phone_number", session.phone_number)
     .maybeSingle();
+  // A failed lookup isn't a signed-out participant: answering 401 here would
+  // sign the app out over a passing database error. Fail the request instead.
+  if (error) throw new Error(`Participant lookup failed: ${error.message}`);
   // A suspended account is signed out everywhere (lib/standing.ts).
   if (!user || user.community_status === "suspended") return null;
   return user;
@@ -117,6 +120,7 @@ export function participantPayload(user: UserRow) {
     channel: user.channel,
     signInMethod: signInMethod(user.phone_number),
     middayInvitations: user.midday_invitations ?? true,
+    appWelcomed: Boolean(user.app_welcomed_at),
     features: { voice: isSpeechConfigured(), voiceChat: isVoiceChatConfigured() },
   };
 }

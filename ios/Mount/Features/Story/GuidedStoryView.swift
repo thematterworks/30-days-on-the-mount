@@ -89,17 +89,7 @@ struct GuidedStoryView: View {
         HStack(spacing: 12) {
             SoundToggle()
             Spacer()
-            Button {
-                dismiss()
-            } label: {
-                Image(systemName: "xmark")
-                    .font(.footnote.weight(.semibold))
-                    .foregroundStyle(Zoe.ink)
-                    .frame(width: 34, height: 34)
-                    .zoeGlass(in: Circle())
-            }
-            .buttonStyle(.plain)
-            .accessibilityLabel("Close")
+            StoryCloseButton { dismiss() }
         }
         .padding(.horizontal, 20)
         .padding(.vertical, 8)
@@ -305,15 +295,7 @@ private struct ThresholdView: View {
         VStack(spacing: 0) {
             HStack {
                 Spacer()
-                Button { dismiss() } label: {
-                    Image(systemName: "xmark")
-                        .font(.footnote.weight(.semibold))
-                        .foregroundStyle(Zoe.ink)
-                        .frame(width: 34, height: 34)
-                        .zoeGlass(in: Circle())
-                }
-                .buttonStyle(.plain)
-                .accessibilityLabel("Close")
+                StoryCloseButton { dismiss() }
             }
             .padding(.horizontal, 20)
             .padding(.top, 8)
@@ -356,7 +338,11 @@ private struct ThresholdView: View {
 
             Spacer()
 
-            Button(action: onEnter) {
+            Button {
+                // A soft tap as the threshold gives way to the day.
+                UIImpactFeedbackGenerator(style: .soft).impactOccurred(intensity: 0.8)
+                onEnter()
+            } label: {
                 Text(breath >= breaths ? "Enter" : "Enter now")
                     .font(.zoeSerif(.title3))
                     .frame(maxWidth: .infinity, minHeight: 54)
@@ -434,5 +420,28 @@ struct ScrollDeceleration: UIViewRepresentable {
             while let current = view, !(current is UIScrollView) { view = current.superview }
             (view as? UIScrollView)?.decelerationRate = UIScrollView.DecelerationRate(rawValue: rate)
         }
+    }
+}
+
+/// The story's close button: a small glass circle, with a fingertip-sized
+/// target around it. At 34 points the circle alone was easy to miss in the
+/// corner, so taps landed on nothing and it took several to close.
+struct StoryCloseButton: View {
+    let action: () -> Void
+
+    var body: some View {
+        Button(action: action) {
+            Image(systemName: "xmark")
+                .font(.footnote.weight(.semibold))
+                .foregroundStyle(Zoe.ink)
+                .frame(width: 34, height: 34)
+                .zoeGlass(in: Circle())
+                .frame(width: 52, height: 52)
+                .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        // The larger target shouldn't move the circle off its corner.
+        .padding(-9)
+        .accessibilityLabel("Close")
     }
 }

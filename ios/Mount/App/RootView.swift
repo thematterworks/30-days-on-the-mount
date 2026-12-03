@@ -40,7 +40,12 @@ struct RootView: View {
             case .active:
                 model.audio.enterForeground()
                 model.applyFocus()
-                Task { await model.refresh() }
+                Task {
+                    await model.refresh()
+                    await model.journey.updateLiveActivityForTimeOfDay()
+                }
+            case .background:
+                model.audio.enterBackground()
             default:
                 break
             }

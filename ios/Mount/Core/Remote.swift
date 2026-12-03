@@ -127,6 +127,8 @@ struct RemoteParticipant: Decodable, Sendable {
     let timezone: String
     let preferredHour: Int?
     var middayInvitations: Bool?
+    /// The welcome has been finished or skipped on this account, on any phone.
+    var appWelcomed: Bool?
     let features: Features?
 
     struct Features: Decodable, Sendable {
@@ -309,6 +311,7 @@ protocol AccountService: Sendable {
     func participant() async throws -> RemoteParticipant?
     func updateMorningHour(_ hour: Int, timezone: String) async throws
     func updateMiddayInvitations(_ on: Bool) async throws
+    func markWelcomed() async throws
     func updateFirstName(_ name: String) async throws
     func registerDevice(apnsToken: String) async throws
     func unregisterDevice(apnsToken: String) async throws
@@ -338,6 +341,10 @@ struct RemoteAccountService: AccountService {
 
     func updateMiddayInvitations(_ on: Bool) async throws {
         let _: ParticipantResponse = try await client.send("PATCH", "api/mobile/me", body: ["middayInvitations": on])
+    }
+
+    func markWelcomed() async throws {
+        let _: ParticipantResponse = try await client.send("PATCH", "api/mobile/me", body: ["appWelcomed": true])
     }
 
     func registerDevice(apnsToken: String) async throws {
@@ -370,6 +377,7 @@ struct PreviewAccountService: AccountService {
     func participant() async throws -> RemoteParticipant? { nil }
     func updateMorningHour(_ hour: Int, timezone: String) async throws {}
     func updateMiddayInvitations(_ on: Bool) async throws {}
+    func markWelcomed() async throws {}
     func updateFirstName(_ name: String) async throws {}
     func registerDevice(apnsToken: String) async throws {}
     func unregisterDevice(apnsToken: String) async throws {}

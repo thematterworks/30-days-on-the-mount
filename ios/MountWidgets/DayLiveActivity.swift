@@ -3,8 +3,8 @@ import SwiftUI
 import WidgetKit
 
 /// The day in progress — on the Lock Screen and in the Dynamic Island.
-/// Morning: the practice being carried. Evening: the check-in, opening the
-/// companion. The island stays as quiet as the rest of the app: the day
+/// Morning: the practice being carried. Evening: one soft question, and a
+/// tap opens the reflection. Nothing to tick off. The island stays as quiet as the rest of the app: the day
 /// number in gold and a single glyph for where the day is.
 struct DayLiveActivity: Widget {
     var body: some WidgetConfiguration {
@@ -34,16 +34,11 @@ struct DayLiveActivity: Widget {
                         .lineLimit(1)
                 }
                 DynamicIslandExpandedRegion(.bottom) {
-                    VStack(spacing: 10) {
-                        Text(caption(for: context.attributes, state: context.state))
-                            .font(.footnote)
-                            .foregroundStyle(Zoe.inkMuted)
-                            .lineLimit(2)
-                            .multilineTextAlignment(.center)
-                        if context.state.phase == .carrying {
-                            LivedItButton(dayNumber: context.attributes.dayNumber)
-                        }
-                    }
+                    Text(caption(for: context.attributes, state: context.state))
+                        .font(.footnote)
+                        .foregroundStyle(Zoe.inkMuted)
+                        .lineLimit(2)
+                        .multilineTextAlignment(.center)
                 }
             } compactLeading: {
                 // The day's scripture, the day number until it's known.
@@ -77,7 +72,7 @@ private func symbol(for phase: DayActivityAttributes.ContentState.Phase) -> Stri
 private func caption(for attributes: DayActivityAttributes, state: DayActivityAttributes.ContentState) -> String {
     switch state.phase {
     case .carrying: attributes.practiceTitle
-    case .eveningCheckIn: state.prompt ?? "How did today's practice meet you?"
+    case .eveningCheckIn: state.prompt ?? "How did today go for you?"
     case .rested: "Rest well. Tomorrow's invitation arrives in the morning."
     }
 }
@@ -130,9 +125,6 @@ private struct LockScreenDayView: View {
                     .lineLimit(2)
             }
             Spacer(minLength: 0)
-            if state.phase == .carrying {
-                LivedItButton(dayNumber: attributes.dayNumber)
-            }
         }
         .padding(16)
     }
@@ -154,23 +146,5 @@ private struct JourneyRing: View {
                 .font(.system(.caption2, design: .monospaced, weight: .semibold))
                 .foregroundStyle(Zoe.ink)
         }
-    }
-}
-
-/// "I lived it" — the one control on the Live Activity. Runs LivedItIntent in
-/// the app's process, which moves the activity to its rested state.
-private struct LivedItButton: View {
-    let dayNumber: Int
-
-    var body: some View {
-        Button(intent: LivedItIntent(dayNumber: dayNumber)) {
-            Text("I lived it")
-                .font(.system(.caption, design: .serif, weight: .semibold))
-                .foregroundStyle(Zoe.deep)
-                .padding(.horizontal, 14)
-                .padding(.vertical, 8)
-                .background(Zoe.peach, in: Capsule())
-        }
-        .buttonStyle(.plain)
     }
 }

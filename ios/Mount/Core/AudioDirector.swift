@@ -56,6 +56,8 @@ final class AudioDirector {
     private var trackIndex = 0
     private var observers: [NSObjectProtocol] = []
     private var hasRemoteCommands = false
+    /// The music only ever plays while the app is on screen.
+    private var isInForeground = true
     /// Later parts of a long passage still on their way.
     private var isFetchingParts = false
 
@@ -95,12 +97,21 @@ final class AudioDirector {
         startAmbient()
     }
 
-    /// The phone locking, or the app going to the background, doesn't end
-    /// the music or a passage being read: both carry on, like any audio app,
-    /// and pause from the Lock Screen. Coming back only resumes the music if
-    /// something else had silenced it.
+    /// The music belongs to the app: leaving it (or locking the phone) always
+    /// stops the music, and coming back resumes it if it was on. The
+    /// participant's on/off choice is untouched either way. A passage being
+    /// read aloud carries on in the background, like a podcast.
     func enterForeground() {
+        isInForeground = true
+        if let nowPlaying { publishNowPlaying(nowPlaying) }
         startAmbient()
+    }
+
+    func enterBackground() {
+        isInForeground = false
+        stopAmbient(fade: false)
+        // Without this, the Lock Screen could start the music again.
+        MPNowPlayingInfoCenter.default().nowPlayingInfo = nil
     }
 
 
@@ -118,7 +129,7 @@ final class AudioDirector {
     // MARK: Ambient
 
     private func startAmbient(requested: Bool = false) {
-        guard isAmbientOn, !tracks.isEmpty else { return }
+        guard isAmbientOn, isInForeground, !tracks.isEmpty else { return }
         // Someone else's music is playing: let it be, unless the participant
         // just asked for ours.
         guard requested || !AVAudioSession.sharedInstance().secondaryAudioShouldBeSilencedHint else { return }
@@ -165,7 +176,7 @@ final class AudioDirector {
     private func advance() {
         trackIndex = (trackIndex + 1) % max(tracks.count, 1)
         load(trackIndex)
-        if isAmbientOn { ambientPlayer?.play() }
+        if isAmbientOn, isInForeground { ambientPlayer?.play() }
     }
 
     private var targetVolume: Float {

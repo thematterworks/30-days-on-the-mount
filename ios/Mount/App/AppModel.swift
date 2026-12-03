@@ -90,10 +90,12 @@ final class AppModel {
             study = PreviewStudyService()
             together = PreviewTogetherService()
         } else {
-            // A 401 means the session can't be trusted any more; sign-in is
-            // the only useful place to be.
+            // A 401 may mean the session can't be trusted any more, but one
+            // request isn't proof: sign out only if the account itself, asked
+            // again, says so. (It once took a passing server error for a
+            // signed-out phone, and sent people back to the welcome.)
             let client = APIClient(token: token) { @Sendable in
-                Task { @MainActor in AppModel.current?.signOut(notifyServer: false) }
+                Task { @MainActor in await AppModel.current?.confirmSignedOut(token: token) }
             }
             session = SessionStore(auth: RemoteAuthService(client: client), token: token)
             journey = JourneyStore(source: BundledCurriculumSource(), service: RemoteJourneyService(client: client), liveActivity: liveActivity, settings: settings)
@@ -176,6 +178,17 @@ final class AppModel {
             voiceChatAvailable = participant.features?.voiceChat ?? false
             firstName = participant.firstName
             middayInvitations = participant.middayInvitations ?? true
+            // The welcome, remembered for the account: welcomed on another
+            // phone (or before a reinstall) means welcomed here; and anyone
+            // welcomed on this phone before the account remembered it is
+            // recorded now.
+            if participant.appWelcomed == true, !hasBeenWelcomed {
+                SharedStore.defaults.set(true, forKey: Self.welcomedKey)
+                withAnimation(.easeInOut(duration: 0.6)) { hasBeenWelcomed = true }
+            } else if participant.appWelcomed == false, hasBeenWelcomed {
+                let account = account
+                Task { try? await account.markWelcomed() }
+            }
             if let hour = participant.preferredHour, (5..<12).contains(hour) {
                 settings.morningHour = hour
             }
@@ -264,8 +277,28 @@ final class AppModel {
         }
     }
 
-    /// The welcome ends on Day 1 — or wherever someone already is.
+    /// Signs out after a 401 only once the account confirms it: a fresh
+    /// request, made without this handler, also comes back unauthorized.
+    private var isConfirmingSignOut = false
+    func confirmSignedOut(token: SessionToken) async {
+        guard session.session != nil, !isConfirmingSignOut else { return }
+        isConfirmingSignOut = true
+        defer { isConfirmingSignOut = false }
+        let check = RemoteAccountService(client: APIClient(token: token) {})
+        do {
+            _ = try await check.participant()
+        } catch APIError.unauthorized {
+            signOut(notifyServer: false)
+        } catch {
+            // Offline or a server error: still signed in, try again later.
+        }
+    }
+
+    /// The welcome ends on Day 1 — or wherever someone already is. It's
+    /// remembered for the account too, so it never greets them again.
     func finishWelcome() {
+        let account = account
+        Task { try? await account.markWelcomed() }
         SharedStore.defaults.set(true, forKey: Self.welcomedKey)
         audio.stopSpeaking()
         selectedTab = .journey
@@ -336,6 +369,11 @@ final class AppModel {
     }
 
     func open(_ link: DeepLink) {
+        // A notification, the widget or the Live Activity can open a day while
+        // the welcome is still showing; stepping into the journey that way
+        // counts as being welcomed, or the welcome would greet them again on
+        // every launch. (It can be watched again from above Day 1.)
+        if session.session != nil, !hasBeenWelcomed { finishWelcome() }
         switch link {
         case .day(let number):
             openDay(number) { StoryRoute(dayNumber: number) }

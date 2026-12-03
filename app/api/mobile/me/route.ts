@@ -20,6 +20,7 @@ export async function PATCH(request: NextRequest) {
     preferred_delivery_hour?: number;
     timezone?: string;
     midday_invitations?: boolean;
+    app_welcomed_at?: string;
   } = {};
 
   if ("firstName" in body) {
@@ -45,6 +46,10 @@ export async function PATCH(request: NextRequest) {
   if ("middayInvitations" in body) {
     if (typeof body.middayInvitations !== "boolean") return badRequest("middayInvitations must be true or false.");
     changes.midday_invitations = body.middayInvitations;
+  }
+  // Set once, never cleared: the welcome is remembered for the account.
+  if (body.appWelcomed === true && !participant.app_welcomed_at) {
+    changes.app_welcomed_at = new Date().toISOString();
   }
   if (Object.keys(changes).length === 0) return NextResponse.json({ participant: participantPayload(participant) });
 

@@ -49,6 +49,7 @@ export type UserRow = {
   midday_sent_on: string | null;
   /** Whether they want the midday notification (Profile → Notifications). */
   midday_invitations: boolean;
+  app_welcomed_at: string | null;
   /** When they confirmed they're 18+ and agreed to the walking-group guidelines. */
   walking_terms_accepted_at: string | null;
   /** Set when repeated harmful posts ended their place in matched groups. */
