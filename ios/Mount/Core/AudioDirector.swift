@@ -98,9 +98,9 @@ final class AudioDirector {
     }
 
     /// The music belongs to the app: leaving it (or locking the phone) always
-    /// stops the music, and coming back resumes it if it was on. The
-    /// participant's on/off choice is untouched either way. A passage being
-    /// read aloud carries on in the background, like a podcast.
+    /// fades the music out, and coming back fades it in again if it was on.
+    /// The participant's on/off choice is untouched either way. A passage
+    /// being read aloud carries on in the background, like a podcast.
     func enterForeground() {
         isInForeground = true
         if let nowPlaying { publishNowPlaying(nowPlaying) }
@@ -109,7 +109,10 @@ final class AudioDirector {
 
     func enterBackground() {
         isInForeground = false
-        stopAmbient(fade: false)
+        // The audio background mode keeps the app awake while the music is
+        // still sounding, so the fade finishes before the player pauses.
+        // Coming back mid-fade cancels it and fades back up.
+        stopAmbient(over: 2.0)
         // Without this, the Lock Screen could start the music again.
         MPNowPlayingInfoCenter.default().nowPlayingInfo = nil
     }
@@ -140,10 +143,10 @@ final class AudioDirector {
         fade(to: targetVolume, over: requested ? 1.2 : 2.5)
     }
 
-    private func stopAmbient(fade shouldFade: Bool = true) {
+    private func stopAmbient(fade shouldFade: Bool = true, over seconds: Double = 1.2) {
         guard let player = ambientPlayer else { return }
         if shouldFade {
-            fade(to: 0, over: 1.2) { player.pause() }
+            fade(to: 0, over: seconds) { player.pause() }
         } else {
             fadeTask?.cancel()
             player.pause()
