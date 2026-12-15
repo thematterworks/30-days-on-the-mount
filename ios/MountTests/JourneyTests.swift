@@ -96,10 +96,27 @@ struct BibleTests {
         let verses = try await BibleDatabase().chapter(.sermonOnTheMount)
         let three = try #require(verses.first { $0.number == 3 })
         #expect(three.text.contains("Blessed are the poor in spirit, for theirs is the kingdom of heaven."))
+        let thirtySeven = try #require(verses.first { $0.number == 37 })
+        #expect(thirtySeven.text == "Simply let your ‘Yes’ be ‘Yes,’ and your ‘No,’ ‘No.’ Anything more comes from the evil one.")
         for verse in verses {
             #expect(!verse.text.contains("["), "Matthew 5:\(verse.number) still has an editorial bracket")
+            #expect(!verse.text.contains("{"), "Matthew 5:\(verse.number) still has a braced supplied word")
+            #expect(!verse.text.contains("..."), "Matthew 5:\(verse.number) still has a dot-leader")
+            #expect(!verse.text.contains("<"), "Matthew 5:\(verse.number) still has markup")
             #expect(!verse.text.contains(" - "), "Matthew 5:\(verse.number) still has a placeholder dash")
             #expect(!verse.text.lowercased().contains("vvv"), "Matthew 5:\(verse.number) still has a vvv marker")
+        }
+    }
+
+    @Test func noVerseCarriesSourceMarkup() async throws {
+        let database = try BibleDatabase()
+        for book in try await database.books() {
+            for chapter in 1...book.chapters {
+                for verse in try await database.chapter(ChapterRef(book: book.id, chapter: chapter)) {
+                    #expect(!verse.text.contains("<") && !verse.text.contains("{") && !verse.text.contains("|"),
+                            "\(book.name) \(chapter):\(verse.number) carries markup")
+                }
+            }
         }
     }
 
@@ -117,6 +134,14 @@ struct BibleTests {
         ("1 cor 13", 46, 13, nil),
         ("Matthew 5:21-22", 40, 5, 21),
         ("ps 23", 19, 23, nil),
+        // The curriculum's own typography: en dashes, cross-chapter ranges,
+        // lists, abbreviations.
+        ("Matthew 5:38–39", 40, 5, 38),
+        ("Matthew 5:43—48", 40, 5, 43),
+        ("Matthew 5:43–6:4", 40, 5, 43),
+        ("Matthew 6:1, 3–4", 40, 6, 1),
+        ("Matt. 5:3", 40, 5, 3),
+        ("Psalm 139:23–24", 19, 139, 23),
     ] as [(String, Int, Int, Int?)])
     func parsesReferences(_ text: String, _ book: Int, _ chapter: Int, _ verse: Int?) async throws {
         let books = try await BibleDatabase().books()
@@ -127,6 +152,13 @@ struct BibleTests {
     func rejectsNonReferences(_ text: String) async throws {
         let books = try await BibleDatabase().books()
         #expect(ScriptureReference.parse(text, books: books) == nil)
+    }
+
+    @Test func findsAReferenceInsideOtherWords() async throws {
+        let books = try await BibleDatabase().books()
+        #expect(ScriptureReference.find(in: "Read Matthew 5:3 (BSB)", books: books) == .init(book: 40, chapter: 5, verse: 3))
+        #expect(ScriptureReference.find(in: "1 John 4:18, NIV", books: books) == .init(book: 62, chapter: 4, verse: 18))
+        #expect(ScriptureReference.find(in: "blessed are the meek", books: books) == nil)
     }
 }
 

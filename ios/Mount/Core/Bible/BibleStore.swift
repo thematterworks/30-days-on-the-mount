@@ -118,9 +118,9 @@ final class BibleStore {
 
 extension ChapterRef {
     /// Parses the reference strings the curriculum carries ("Matthew 5:3",
-    /// "Matthew 5:21-22") against the bundled book list.
+    /// "Matthew 5:38–39") against the bundled book list.
     static func from(reference: String, books: [BibleBook]) -> (ChapterRef, Int?)? {
-        guard let parsed = ScriptureReference.parse(reference, books: books) else { return nil }
+        guard let parsed = ScriptureReference.find(in: reference, books: books) else { return nil }
         return (ChapterRef(book: parsed.book, chapter: parsed.chapter), parsed.verse)
     }
 }

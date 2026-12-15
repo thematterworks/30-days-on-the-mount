@@ -400,10 +400,19 @@ final class AppModel {
     /// Opens a passage in the Bible tab — "read it in context" from a day's
     /// scripture, or a verse the companion cites.
     func openScripture(_ reference: String) {
-        guard let (ref, verse) = ChapterRef.from(reference: reference, books: bible.books) else { return }
-        storyRoute = nil
-        selectedTab = .bible
-        Task { await bible.open(ref, focus: verse) }
+        Task {
+            // The Bible loads at launch; a tap that beats it waits for it
+            // rather than finding no books and doing nothing.
+            if bible.books.isEmpty { await bible.load() }
+            storyRoute = nil
+            selectedTab = .bible
+            guard let (ref, verse) = ChapterRef.from(reference: reference, books: bible.books) else {
+                // Still open the Bible, so the tap is never silent.
+                Logger.app.error("Couldn't read the scripture reference \(reference, privacy: .public)")
+                return
+            }
+            await bible.open(ref, focus: verse)
+        }
     }
 
     /// Hands a passage to the companion as the start of a message.

@@ -1,7 +1,8 @@
 import SwiftUI
 
-/// The hub: four places, one header. On iOS 26 the glass tab bar tucks away
-/// while reading so the full-screen pages stay full-screen.
+/// The hub: four places, one header. The tab bar stays put. iOS 26's
+/// minimize-on-scroll made it rise and sink with every scroll, and a tap on
+/// the shrunken bar only expanded it, so tabs wouldn't switch.
 ///
 /// Each tab carries its own atmosphere: a TabView paints an opaque system
 /// background behind every tab, which would otherwise hide the gradient set
@@ -32,19 +33,8 @@ struct MainTabView: View {
             }
         }
         .tint(Zoe.peach)
-        .modifier(MinimizingTabBar())
         .sheet(isPresented: $model.isProfilePresented) {
             ProfileView()
-        }
-    }
-}
-
-private struct MinimizingTabBar: ViewModifier {
-    func body(content: Content) -> some View {
-        if #available(iOS 26.0, *) {
-            content.tabBarMinimizeBehavior(.onScrollDown)
-        } else {
-            content
         }
     }
 }

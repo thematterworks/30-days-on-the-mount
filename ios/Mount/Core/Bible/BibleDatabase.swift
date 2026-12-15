@@ -197,9 +197,13 @@ enum ScriptureReference {
         let verse: Int?
     }
 
+    /// A whole reference: "John 3:16", "ps 23", "Matthew 5:38–39" (any dash),
+    /// "Matthew 5:43–6:4", "Matthew 6:1, 3–4", "Matt. 5:3a". The curriculum is
+    /// typeset with en dashes; a hyphen-only pattern silently refused those,
+    /// and "Read in context" did nothing.
     static func parse(_ text: String, books: [BibleBook]) -> Parsed? {
         let trimmed = text.trimmingCharacters(in: .whitespacesAndNewlines)
-        guard let match = trimmed.wholeMatch(of: /^(?<book>[1-3]?\s*[A-Za-z][A-Za-z\s]*?)\.?\s+(?<chapter>\d{1,3})(?::(?<verse>\d{1,3})(?:\s*-\s*\d{1,3})?)?$/) else {
+        guard let match = trimmed.wholeMatch(of: /^(?<book>[1-3]?\s*[A-Za-z][A-Za-z\s]*?)\.?\s+(?<chapter>\d{1,3})(?::(?<verse>\d{1,3})[a-c]?(?:\s*[-‐‑‒–—]\s*\d{1,3}(?::\d{1,3})?[a-c]?)?)?(?:\s*[,;].*)?$/) else {
             return nil
         }
         let key = normalize(String(match.output.book))
@@ -209,6 +213,17 @@ enum ScriptureReference {
         guard let book = exact ?? (prefixed.count == 1 ? prefixed.first : nil) ?? alias(key, books) else { return nil }
         guard let chapter = Int(match.output.chapter), (1...book.chapters).contains(chapter) else { return nil }
         return Parsed(book: book.id, chapter: chapter, verse: match.output.verse.flatMap { Int($0) })
+    }
+
+    /// The first reference anywhere in a line of text, for links whose
+    /// reference comes wrapped in other words ("Read Matthew 5:3 (BSB)").
+    static func find(in text: String, books: [BibleBook]) -> Parsed? {
+        if let whole = parse(text, books: books) { return whole }
+        let candidates = text.matches(of: /[1-3]?\s*[A-Za-z]+(?:\s+of\s+[A-Za-z]+)?\.?\s+\d{1,3}(?::\d{1,3})?/)
+        for candidate in candidates {
+            if let parsed = parse(String(candidate.output), books: books) { return parsed }
+        }
+        return nil
     }
 
     private static func normalize(_ value: String) -> String {

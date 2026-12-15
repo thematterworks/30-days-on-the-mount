@@ -37,9 +37,12 @@ change.
 
 `Mount/Resources/BSB.sqlite` — the Berean Standard Bible (public domain), all
 31,086 verses, bundled for instant offline reading with FTS5 full-text search.
-Built by `scripts/build-ios-bible.mjs` from `bsb_tables.xlsx` using the parsing
-and text-cleaning rules proven in Qara Bible's ingest, so both apps render
-identical text. Verse IDs use Qara's BBCCCVVV scheme so highlights can sync.
+Built by `scripts/build-ios-bible.mjs` from the plain-text reading edition
+(`bsb.txt` from bereanbible.com), so quotation marks, punctuation and supplied
+words appear exactly as printed. (It was first rebuilt from the interlinear
+`bsb_tables.xlsx`, which left dot-leaders, {braces}, dropped quotes and stray
+HTML in about half the verses.) Verse IDs use Qara's BBCCCVVV scheme so
+highlights can sync.
 
 Built: reader, book/chapter picker, search by words or reference ("jn 3:16"),
 verse selection with Highlight / Copy / Ask the companion, "read in context"

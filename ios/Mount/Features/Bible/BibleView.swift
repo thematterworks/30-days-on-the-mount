@@ -5,8 +5,16 @@ import UIKit
 /// gradient, generous leading, nothing between the reader and the words.
 /// Tapping verses selects them; a quiet bar then offers Highlight, Copy, and
 /// Ask — which carries the passage into the companion conversation.
+/// Swiping sideways turns the chapter, as YouVersion does: the page follows
+/// the finger and the next chapter slides in.
 struct BibleView: View {
     @Environment(AppModel.self) private var model
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    /// How far the page has been pulled sideways.
+    @State private var pageOffset: CGFloat = 0
+    @State private var pageWidth: CGFloat = 390
+    @State private var isSwiping = false
+    @State private var isTurningPage = false
     @State private var selection: Set<VerseID> = []
     @State private var isPickingBook = false
     @State private var isSearching = false
@@ -67,9 +75,14 @@ struct BibleView: View {
                 .padding(.horizontal, 28)
                 .readableWidth()
                 .padding(.bottom, selection.isEmpty ? 60 : 140)
+                .offset(x: pageOffset)
+                .opacity(1 - min(abs(pageOffset) / max(pageWidth, 1), 1) * 0.6)
             }
             .scrollIndicators(.hidden)
+            .scrollDisabled(isSwiping)
             .softScrollEdges()
+            .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { pageWidth = $0 }
+            .gesture(ChapterSwipe(onChange: swipeChanged, onEnd: swipeEnded))
             .overlay(alignment: .bottom) {
                 if !selection.isEmpty {
                     SelectionBar(
@@ -93,24 +106,39 @@ struct BibleView: View {
             .onChange(of: bible.verses) { _, _ in
                 selection = []
                 if model.audio.speakingID?.hasPrefix("bible-") == true { model.audio.stopSpeaking() }
-                guard let focus = bible.focusVerse else {
+                guard bible.focusVerse != nil else {
                     // The heading, not the first verse — "Matthew / 5" is
                     // where a chapter begins.
                     proxy.scrollTo(Self.chapterTop, anchor: .top)
                     return
                 }
-                withAnimation { proxy.scrollTo(focus, anchor: .center) }
-                flash = focus
-                bible.focusVerse = nil
-                Task {
-                    try? await Task.sleep(for: .seconds(2))
-                    withAnimation(.easeOut(duration: 0.8)) { flash = nil }
-                }
+                showFocus(proxy)
+            }
+            // A jump to a verse in the chapter already open, or into a Bible
+            // tab not yet shown, changes no verses, so it is watched itself.
+            .onChange(of: bible.focusVerse, initial: true) { _, _ in
+                showFocus(proxy)
             }
         }
     }
 
     private static let chapterTop = "chapter-top"
+
+    /// Scrolls to the verse a link asked for and marks it briefly, once its
+    /// chapter is the one on the page.
+    private func showFocus(_ proxy: ScrollViewProxy) {
+        let bible = model.bible
+        guard let focus = bible.focusVerse, bible.verses.contains(where: { $0.id == focus }) else { return }
+        bible.focusVerse = nil
+        Task {
+            // A tab just switched to lays out first.
+            try? await Task.sleep(for: .milliseconds(150))
+            withAnimation { proxy.scrollTo(focus, anchor: .center) }
+            flash = focus
+            try? await Task.sleep(for: .seconds(2))
+            withAnimation(.easeOut(duration: 0.8)) { flash = nil }
+        }
+    }
 
     private var header: some View {
         HStack(spacing: 12) {
@@ -195,24 +223,24 @@ struct BibleView: View {
     private var chapterNavigation: some View {
         HStack {
             if let previous = model.bible.previous {
-                chapterButton("Previous", systemImage: "chevron.left", ref: previous)
+                chapterButton("Previous", systemImage: "chevron.left", ref: previous, forward: false)
             }
             Spacer()
             if let next = model.bible.next {
-                chapterButton("Next", systemImage: "chevron.right", ref: next, trailingIcon: true)
+                chapterButton("Next", systemImage: "chevron.right", ref: next, forward: true)
             }
         }
         .padding(.top, 48)
     }
 
-    private func chapterButton(_ title: String, systemImage: String, ref: ChapterRef, trailingIcon: Bool = false) -> some View {
+    private func chapterButton(_ title: String, systemImage: String, ref: ChapterRef, forward: Bool) -> some View {
         Button {
-            Task { await model.bible.open(ref) }
+            turnPage(to: ref, forward: forward)
         } label: {
             HStack(spacing: 6) {
-                if !trailingIcon { Image(systemName: systemImage) }
+                if !forward { Image(systemName: systemImage) }
                 Text(title)
-                if trailingIcon { Image(systemName: systemImage) }
+                if forward { Image(systemName: systemImage) }
             }
             .zoeLabelStyle(Zoe.ink)
             .padding(.horizontal, 16)
@@ -220,6 +248,54 @@ struct BibleView: View {
             .zoeGlass(in: Capsule())
         }
         .buttonStyle(.plain)
+    }
+
+    // MARK: Turning the page
+
+    private func swipeChanged(_ translation: CGFloat) {
+        guard !isTurningPage else { return }
+        isSwiping = true
+        // Past the first or last chapter the page only gives a little.
+        let hasPage = translation < 0 ? model.bible.next != nil : model.bible.previous != nil
+        pageOffset = hasPage ? translation : translation * 0.25
+    }
+
+    private func swipeEnded(_ translation: CGFloat, _ velocity: CGFloat) {
+        isSwiping = false
+        guard !isTurningPage else { return }
+        let forward = translation < 0
+        let flung = abs(velocity) > 600 && (velocity < 0) == forward
+        guard let target = forward ? model.bible.next : model.bible.previous,
+              abs(translation) > pageWidth * 0.22 || flung else {
+            withAnimation(.smooth(duration: 0.3)) { pageOffset = 0 }
+            return
+        }
+        turnPage(to: target, forward: forward)
+    }
+
+    /// Slides the page out, opens the chapter, and slides the new one in
+    /// from the other side.
+    private func turnPage(to target: ChapterRef, forward: Bool) {
+        guard !isTurningPage else { return }
+        isTurningPage = true
+        let away = forward ? -pageWidth : pageWidth
+        Task {
+            if reduceMotion {
+                pageOffset = 0
+                await model.bible.open(target)
+            } else {
+                withAnimation(.easeIn(duration: 0.16)) { pageOffset = away }
+                try? await Task.sleep(for: .milliseconds(160))
+                await model.bible.open(target)
+                var instant = Transaction()
+                instant.disablesAnimations = true
+                withTransaction(instant) { pageOffset = -away }
+                // One frame on the far side, so the slide in starts there.
+                try? await Task.sleep(for: .milliseconds(16))
+                withAnimation(.smooth(duration: 0.28)) { pageOffset = 0 }
+            }
+            isTurningPage = false
+        }
     }
 
     private func toggle(_ id: VerseID) {
@@ -343,5 +419,48 @@ private struct SelectionBar: View {
             .foregroundStyle(prominent ? Zoe.navy : Zoe.ink)
         }
         .buttonStyle(.plain)
+    }
+}
+
+/// A sideways pan that begins only when the finger moves more across than
+/// down, so reading still scrolls freely; recognized alongside the scroll
+/// view's own pan.
+private struct ChapterSwipe: UIGestureRecognizerRepresentable {
+    let onChange: (CGFloat) -> Void
+    let onEnd: (_ translation: CGFloat, _ velocity: CGFloat) -> Void
+
+    func makeCoordinator(converter: CoordinateSpaceConverter) -> Coordinator { Coordinator() }
+
+    func makeUIGestureRecognizer(context: Context) -> UIPanGestureRecognizer {
+        let pan = UIPanGestureRecognizer()
+        pan.delegate = context.coordinator
+        return pan
+    }
+
+    func handleUIGestureRecognizerAction(_ recognizer: UIPanGestureRecognizer, context: Context) {
+        let translation = recognizer.translation(in: recognizer.view).x
+        switch recognizer.state {
+        case .began, .changed:
+            onChange(translation)
+        case .ended:
+            onEnd(translation, recognizer.velocity(in: recognizer.view).x)
+        case .cancelled, .failed:
+            onEnd(0, 0)
+        default:
+            break
+        }
+    }
+
+    @MainActor
+    final class Coordinator: NSObject, UIGestureRecognizerDelegate {
+        func gestureRecognizerShouldBegin(_ recognizer: UIGestureRecognizer) -> Bool {
+            guard let pan = recognizer as? UIPanGestureRecognizer else { return true }
+            let velocity = pan.velocity(in: pan.view)
+            return abs(velocity.x) > abs(velocity.y) * 1.2
+        }
+
+        func gestureRecognizer(_ recognizer: UIGestureRecognizer, shouldRecognizeSimultaneouslyWith other: UIGestureRecognizer) -> Bool {
+            true
+        }
     }
 }
