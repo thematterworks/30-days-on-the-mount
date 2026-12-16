@@ -2,9 +2,10 @@ import { NextResponse } from "next/server";
 import type { NextRequest } from "next/server";
 import { env } from "@/lib/env";
 import { getSupabaseAdmin } from "@/lib/supabase/server";
-import { deliverProgramMessage, isUnsubscribedRecipientError } from "@/lib/messaging";
+import { bareDayTitle, deliverProgramMessage, isUnsubscribedRecipientError } from "@/lib/messaging";
+import { showEveningCard } from "@/lib/live-activity";
 import { getEveningCheckinFallbackText, getEveningCheckinTemplateName } from "@/lib/system-config";
-import { DEFAULT_PREFERRED_HOUR, DEFAULT_TIMEZONE, getLocalDate, getLocalHour } from "@/lib/timezone";
+import { DEFAULT_PREFERRED_HOUR, DEFAULT_TIMEZONE, getLocalDate, getLocalHour, nextLocalMidnight } from "@/lib/timezone";
 
 export const maxDuration = 300;
 
@@ -98,11 +99,26 @@ export async function GET(request: NextRequest) {
 
     const { data: curriculumDay } = await supabase
       .from("curriculum_days")
-      .select("evening_prompt_text")
+      .select("evening_prompt_text, title, scripture_reference")
       .eq("day_number", user.current_day)
       .maybeSingle();
 
     const smsBody = curriculumDay?.evening_prompt_text?.trim() || genericFallbackText;
+
+    // The Lock Screen card turns to the evening (or starts, if the morning's
+    // has timed out). Silent: the notification below is what lights the screen.
+    const staleAt = nextLocalMidnight(timezone, now);
+    if (curriculumDay && staleAt) {
+      await showEveningCard(user.phone_number, {
+        dayNumber: user.current_day,
+        totalDays: 31,
+        title: bareDayTitle(curriculumDay.title),
+        practiceTitle: "",
+        scriptureReference: curriculumDay.scripture_reference || null,
+        prompt: "How did today go for you?",
+        staleAt,
+      }).catch((error) => console.error("Couldn't show the evening Live Activity", error));
+    }
     const result = await deliverProgramMessage({
       user,
       whatsappTemplateName: templateName,

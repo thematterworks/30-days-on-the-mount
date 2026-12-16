@@ -1,3 +1,4 @@
+import StoreKit
 import SwiftUI
 
 // MARK: Morning
@@ -63,8 +64,10 @@ struct ComingBackScreen: View {
     }
 }
 
-/// The evening ends in prayer, led a line at a time with a breath between,
-/// so it can be prayed rather than read. Every line has its place from the
+/// The evening ends in prayer: guided, a line at a time with a breath
+/// between, so it can be prayed rather than read; or written, the whole
+/// prayer at once, just as the guided one stands at its end. The choice is
+/// the switch beside the sound button. Every line has its place from the
 /// start, so nothing moves as the prayer unfolds: each one simply comes up
 /// out of the dark, in time with the light's breathing. A tap brings the
 /// next line sooner.
@@ -75,6 +78,7 @@ struct EveningPrayerScreen: View {
     @Environment(AppModel.self) private var model
     @Environment(\.dismiss) private var dismiss
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @Environment(\.requestReview) private var requestReview
     @State private var shown = 0
     @State private var isResting = false
     @State private var inhale = false
@@ -103,6 +107,7 @@ struct EveningPrayerScreen: View {
     }
 
     private var isComplete: Bool { shown >= lines.count }
+    private var isGuided: Bool { model.settings.guidedPrayer }
 
     var body: some View {
         ZStack {
@@ -118,6 +123,13 @@ struct EveningPrayerScreen: View {
         .sensoryFeedback(.success, trigger: isResting)
         .onChange(of: isActive, initial: true) { _, active in
             if active { begin() } else { pacer?.cancel() }
+        }
+        .onChange(of: isGuided) { _, guided in
+            // The switch in the corner: guided starts again from the top;
+            // written is the whole prayer, as it stands at the guided end.
+            pacer?.cancel()
+            shown = 0
+            if isActive { begin() }
         }
         .onDisappear { pacer?.cancel() }
     }
@@ -167,7 +179,7 @@ struct EveningPrayerScreen: View {
             .buttonStyle(.plain)
             .padding(.top, 18)
             .opacity(isComplete ? 1 : 0)
-            .animation(.easeInOut(duration: 1.8).delay(isComplete ? 1.2 : 0), value: isComplete)
+            .animation(.easeInOut(duration: isGuided ? 1.8 : 0.6).delay(isComplete && isGuided ? 1.2 : 0), value: isComplete)
             .disabled(!isComplete)
         }
         .contentShape(Rectangle())
@@ -192,6 +204,13 @@ struct EveningPrayerScreen: View {
     /// after a moment to arrive.
     private func begin() {
         inhale = true
+        guard isGuided else {
+            // Written: the prayer as the guided one ends, already in place.
+            var settled = Transaction()
+            settled.disablesAnimations = true
+            withTransaction(settled) { shown = lines.count }
+            return
+        }
         guard !isComplete else { return }
         schedule(after: shown == 0 ? 1.4 : Self.breath)
     }
@@ -214,11 +233,56 @@ struct EveningPrayerScreen: View {
 
     private func amen() {
         pacer?.cancel()
+        let asksForRating = claimRatingMoment()
         model.journey.closeEvening(of: day.dayNumber)
         isResting = true
         Task {
             try? await Task.sleep(for: .seconds(2.6))
             dismiss()
+            // Once the day has closed, on the Journey page: Apple decides
+            // whether the request is actually shown.
+            if asksForRating {
+                try? await Task.sleep(for: .seconds(1.2))
+                requestReview()
+            }
         }
+    }
+
+    /// Two moments to ask for a rating, each only once: a week in, when
+    /// someone knows what the practice is to them, and at the journey's end.
+    private func claimRatingMoment() -> Bool {
+        let journey = model.journey
+        let number = day.dayNumber
+        guard number == journey.progress.currentDay,
+              number == 7 || number == journey.totalDays else { return false }
+        let key = "rating.askedAfterDay.\(number)"
+        guard !SharedStore.defaults.bool(forKey: key) else { return false }
+        SharedStore.defaults.set(true, forKey: key)
+        return true
+    }
+}
+
+/// Guided or written, beside the sound button while the evening prayer is
+/// on screen. Remembered for every evening after.
+struct PrayerModeToggle: View {
+    @Environment(AppModel.self) private var model
+
+    var body: some View {
+        let settings = model.settings
+        Button {
+            settings.guidedPrayer.toggle()
+        } label: {
+            Label(settings.guidedPrayer ? "Guided" : "Written",
+                  systemImage: settings.guidedPrayer ? "wind" : "text.alignleft")
+                .font(.footnote.weight(.medium))
+                .foregroundStyle(Zoe.ink.opacity(0.75))
+                .contentTransition(.symbolEffect(.replace))
+                .padding(.horizontal, 12)
+                .frame(height: 34)
+                .zoeGlass(in: Capsule())
+        }
+        .buttonStyle(.plain)
+        .sensoryFeedback(.selection, trigger: settings.guidedPrayer)
+        .accessibilityLabel(settings.guidedPrayer ? "Guided prayer. Switch to written" : "Written prayer. Switch to guided")
     }
 }

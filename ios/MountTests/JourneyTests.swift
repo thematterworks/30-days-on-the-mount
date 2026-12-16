@@ -71,6 +71,8 @@ struct CurriculumTests {
             #expect(!day.scriptureText.isEmpty, "Day \(day.dayNumber) scripture")
             #expect(!day.exegesisParagraphs.isEmpty, "Day \(day.dayNumber) exegesis")
             #expect(!day.practiceTitle.isEmpty, "Day \(day.dayNumber) practice")
+            #expect(day.encouragement?.isEmpty == false, "Day \(day.dayNumber) encouragement")
+            #expect((day.eveningPrayer?.split(separator: "\n").count ?? 0) >= 3, "Day \(day.dayNumber) evening prayer")
         }
     }
 

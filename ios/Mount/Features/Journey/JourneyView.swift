@@ -165,7 +165,7 @@ struct JourneyView: View {
         if let today = journey.today {
             Button("Send evening check-in (preview)", systemImage: "moon.stars") {
                 Task {
-                    await model.liveActivity.beginEveningCheckIn(today, totalDays: journey.totalDays, prompt: JourneyStore.eveningQuestion, until: journey.nextMorning())
+                    await model.liveActivity.beginEveningCheckIn(today, totalDays: journey.totalDays, prompt: JourneyStore.eveningQuestion, until: journey.nextDayBegins())
                     await model.notifications.scheduleCheckInPreview(dayNumber: today.dayNumber, prompt: JourneyStore.eveningQuestion)
                 }
             }

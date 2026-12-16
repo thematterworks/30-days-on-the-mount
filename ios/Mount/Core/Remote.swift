@@ -317,7 +317,8 @@ protocol AccountService: Sendable {
     func updateMiddayInvitations(_ on: Bool) async throws
     func markWelcomed() async throws
     func updateFirstName(_ name: String) async throws
-    func registerDevice(apnsToken: String) async throws
+    func registerDevice(apnsToken: String, liveActivityToken: String?) async throws
+    func registerLiveActivity(apnsToken: String, dayNumber: Int, token: String) async throws
     func unregisterDevice(apnsToken: String) async throws
     func deleteAccount() async throws
 }
@@ -351,9 +352,19 @@ struct RemoteAccountService: AccountService {
         let _: ParticipantResponse = try await client.send("PATCH", "api/mobile/me", body: ["appWelcomed": true])
     }
 
-    func registerDevice(apnsToken: String) async throws {
+    func registerDevice(apnsToken: String, liveActivityToken: String?) async throws {
+        var body = ["apnsToken": apnsToken, "environment": Self.apnsEnvironment]
+        // The token the server starts the evening's Live Activity with.
+        if let liveActivityToken { body["liveActivityToken"] = liveActivityToken }
+        let _: OK = try await client.send("POST", "api/mobile/devices", body: body)
+    }
+
+    /// The running Live Activity's own token, so the server can update it
+    /// in the evening and end it at midnight.
+    func registerLiveActivity(apnsToken: String, dayNumber: Int, token: String) async throws {
+        struct Body: Encodable { let apnsToken: String; let dayNumber: Int; let activityToken: String }
         let _: OK = try await client.send(
-            "POST", "api/mobile/devices", body: ["apnsToken": apnsToken, "environment": Self.apnsEnvironment]
+            "POST", "api/mobile/devices/activity", body: Body(apnsToken: apnsToken, dayNumber: dayNumber, activityToken: token)
         )
     }
 
@@ -383,7 +394,8 @@ struct PreviewAccountService: AccountService {
     func updateMiddayInvitations(_ on: Bool) async throws {}
     func markWelcomed() async throws {}
     func updateFirstName(_ name: String) async throws {}
-    func registerDevice(apnsToken: String) async throws {}
+    func registerDevice(apnsToken: String, liveActivityToken: String?) async throws {}
+    func registerLiveActivity(apnsToken: String, dayNumber: Int, token: String) async throws {}
     func unregisterDevice(apnsToken: String) async throws {}
     func deleteAccount() async throws {}
 }

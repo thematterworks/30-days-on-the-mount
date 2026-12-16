@@ -17,7 +17,7 @@ import { timed } from "@/lib/timing";
 // Until the key is set, isApnsConfigured() is false and nothing is sent —
 // callers fall back exactly as if the participant had no devices.
 
-const HOSTS = {
+export const HOSTS = {
   production: "https://api.push.apple.com",
   development: "https://api.sandbox.push.apple.com",
 } as const;
@@ -34,7 +34,7 @@ export type AppNotification = {
   collapseId?: string;
 };
 
-function config() {
+export function apnsConfig() {
   const keyId = process.env.APNS_KEY_ID?.trim();
   const privateKey = process.env.APNS_PRIVATE_KEY?.trim().replace(/\\n/g, "\n");
   if (!keyId || !privateKey) return null;
@@ -47,14 +47,14 @@ function config() {
 }
 
 export function isApnsConfigured(): boolean {
-  return config() !== null;
+  return apnsConfig() !== null;
 }
 
 // Apple rejects tokens older than an hour and throttles ones refreshed more
 // than every 20 minutes, so one is reused for 50.
 let cachedJwt: { token: string; issuedAt: number } | null = null;
 
-function providerToken(keyId: string, teamId: string, privateKey: string): string {
+export function providerToken(keyId: string, teamId: string, privateKey: string): string {
   const now = Math.floor(Date.now() / 1000);
   if (cachedJwt && now - cachedJwt.issuedAt < 50 * 60) return cachedJwt.token;
   const encode = (value: object) => Buffer.from(JSON.stringify(value)).toString("base64url");
@@ -126,7 +126,7 @@ function sendOne(
  * Tokens Apple reports as dead are removed.
  */
 export async function sendAppNotification(phoneNumber: string, notification: AppNotification): Promise<number> {
-  const settings = config();
+  const settings = apnsConfig();
   if (!settings) return 0;
 
   const supabase = getSupabaseAdmin();

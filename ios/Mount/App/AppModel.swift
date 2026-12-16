@@ -60,6 +60,8 @@ final class AppModel {
     let usesPreviewServices: Bool
     private let account: any AccountService
     private static let deviceTokenKey = "push.apnsToken.v1"
+    private static let startTokenKey = "push.liveActivityStartToken.v1"
+    private var isWatchingActivityTokens = false
 
     init() {
         let liveActivity = LiveActivityController()
@@ -270,13 +272,39 @@ final class AppModel {
 
     func didReceiveDeviceToken(_ token: String) {
         SharedStore.defaults.set(token, forKey: Self.deviceTokenKey)
-        guard session.session != nil else { return }
+        registerDevice()
+        watchActivityTokens()
+    }
+
+    /// Tells the server how to reach this phone: its notification token, and
+    /// the token that lets the server start the evening's Live Activity.
+    private func registerDevice() {
+        guard session.session != nil, let token = SharedStore.defaults.string(forKey: Self.deviceTokenKey) else { return }
+        let startToken = SharedStore.defaults.string(forKey: Self.startTokenKey)
+        let account = account
         Task {
             do {
-                try await account.registerDevice(apnsToken: token)
+                try await account.registerDevice(apnsToken: token, liveActivityToken: startToken)
             } catch {
                 Logger.notifications.error("Device registration failed: \(error.localizedDescription, privacy: .public)")
             }
+        }
+    }
+
+    /// Live Activity tokens, as iOS hands them out: the one to start a new
+    /// activity from the server, and each running activity's own.
+    private func watchActivityTokens() {
+        guard !isWatchingActivityTokens else { return }
+        isWatchingActivityTokens = true
+        liveActivity.watchTokens { [weak self] startToken in
+            guard let self else { return }
+            SharedStore.defaults.set(startToken, forKey: Self.startTokenKey)
+            self.registerDevice()
+        } onActivityToken: { [weak self] dayNumber, activityToken in
+            guard let self, self.session.session != nil,
+                  let token = SharedStore.defaults.string(forKey: Self.deviceTokenKey) else { return }
+            let account = self.account
+            Task { try? await account.registerLiveActivity(apnsToken: token, dayNumber: dayNumber, token: activityToken) }
         }
     }
 

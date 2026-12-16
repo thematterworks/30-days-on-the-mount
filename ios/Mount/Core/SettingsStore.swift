@@ -17,6 +17,9 @@ final class SettingsStore {
     var liveActivities: Bool { didSet { save("liveActivities", liveActivities) } }
     /// Whether today's story opens at the threshold — the three breaths.
     var thresholdBreaths: Bool { didSet { save("thresholdBreaths", thresholdBreaths) } }
+    /// The evening prayer led a line at a time (guided), or set out whole
+    /// to read at one's own pace (written).
+    var guidedPrayer: Bool { didSet { save("guidedPrayer", guidedPrayer) } }
 
     private let defaults = SharedStore.defaults
 
@@ -27,6 +30,7 @@ final class SettingsStore {
         eveningCheckIn = d.object(forKey: "settings.eveningCheckIn") as? Bool ?? true
         liveActivities = d.object(forKey: "settings.liveActivities") as? Bool ?? true
         thresholdBreaths = d.object(forKey: "settings.thresholdBreaths") as? Bool ?? true
+        guidedPrayer = d.object(forKey: "settings.guidedPrayer") as? Bool ?? true
     }
 
     private func save(_ key: String, _ value: Any) {

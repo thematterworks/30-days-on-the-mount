@@ -12,7 +12,7 @@ struct DayLiveActivity: Widget {
             LockScreenDayView(attributes: context.attributes, state: context.state, isStale: context.isStale)
                 .activityBackgroundTint(Zoe.deep.opacity(0.92))
                 .activitySystemActionForegroundColor(Zoe.peach)
-                // Past the next morning: the new day, which the app syncs to on open.
+                // Past midnight: the new day, which the app syncs to on open.
                 .widgetURL(context.isStale
                     ? DeepLink.day(min(context.attributes.dayNumber + 1, context.attributes.totalDays)).url
                     : link(for: context.attributes, state: context.state).url)
@@ -84,13 +84,14 @@ private func link(for attributes: DayActivityAttributes, state: DayActivityAttri
 private struct LockScreenDayView: View {
     let attributes: DayActivityAttributes
     let state: DayActivityAttributes.ContentState
-    /// The next morning has come and the app hasn't ended this yet.
+    /// Midnight has passed and the app hasn't ended this yet.
     var isStale = false
 
     var body: some View {
         if isStale {
             HStack(spacing: 16) {
-                JourneyRing(day: attributes.dayNumber, total: attributes.totalDays)
+                // The new day's number, matching the line beside it.
+                JourneyRing(day: min(attributes.dayNumber + 1, attributes.totalDays), total: attributes.totalDays)
                     .frame(width: 44, height: 44)
                 VStack(alignment: .leading, spacing: 4) {
                     Text("Day \(min(attributes.dayNumber + 1, attributes.totalDays))").zoeLabelStyle(Zoe.peach)

@@ -32,7 +32,7 @@ struct TodayProvider: TimelineProvider {
     }
 
     /// The day now, then — if it hasn't come yet — the same day at its
-    /// evening hour, then tomorrow from the next morning: the widget turns
+    /// evening hour, then tomorrow from midnight: the widget turns
     /// over on its own even when the app isn't opened.
     static func entries(at now: Date, snapshot: JourneySnapshot, calendar: Calendar = .current) -> [TodayEntry] {
         let today = snapshot.current(at: now)
@@ -45,7 +45,7 @@ struct TodayProvider: TimelineProvider {
         } else {
             entries = [TodayEntry(date: now, snapshot: today)]
         }
-        // Tomorrow, from its morning (if this snapshot hasn't already passed it).
+        // Tomorrow, from midnight (if this snapshot hasn't already passed it).
         if let next = snapshot.following?.first, let turnsAt = snapshot.turnsAt, turnsAt > now {
             entries.removeAll { $0.date >= turnsAt }
             entries.append(TodayEntry(date: turnsAt, snapshot: next))

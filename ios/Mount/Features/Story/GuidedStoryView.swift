@@ -92,7 +92,7 @@ struct GuidedStoryView: View {
         // scroll view: attached to it (as an overlay or a safe-area bar),
         // their taps went to the scroll view instead.
         VStack(spacing: 0) {
-            topBar
+            topBar(screens)
             cards(screens)
                 // A fresh set of cards when the half changes (the evening
                 // opening onto the morning), not the old ones relabelled.
@@ -101,14 +101,20 @@ struct GuidedStoryView: View {
         }
     }
 
-    private var topBar: some View {
-        HStack(spacing: 12) {
+    private func topBar(_ screens: [StoryScreen]) -> some View {
+        let onPrayer = screens.indices.contains(index) && screens[index] == .eveningPrayer
+        return HStack(spacing: 12) {
             SoundToggle()
+            if onPrayer {
+                PrayerModeToggle()
+                    .transition(.opacity.combined(with: .scale(scale: 0.9)))
+            }
             Spacer()
             StoryCloseButton { dismiss() }
         }
         .padding(.horizontal, 20)
         .padding(.vertical, 8)
+        .animation(.easeInOut(duration: 0.4), value: onPrayer)
     }
 
     private func cards(_ screens: [StoryScreen]) -> some View {

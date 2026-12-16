@@ -113,3 +113,77 @@ export function decideDailyPush(input: {
   }
   return { due: true, localDate, reason: "due" };
 }
+
+export interface DayTurnoverDecision {
+  /** True if this participant's day should advance on this run. */
+  advance: boolean;
+  /** True if the morning message for their current day should go out on this run. */
+  sendMorning: boolean;
+  /** The participant's local calendar date. */
+  localDate: string | null;
+  reason: "advance" | "morning" | "bad-timezone" | "missing-guard-column" | "waiting";
+}
+
+/**
+ * The day turns over at the participant's local midnight; the morning message
+ * follows at their morning hour.
+ *
+ *  - Advance: the first run on a new local date (last_push_on is not today).
+ *    Any hour qualifies, so a late or dropped run delays the turnover rather
+ *    than losing it, and last_push_on keeps it to one advance per local day.
+ *  - Morning: owed for today (morning_due_on is today) and the morning hour
+ *    has come. Never both on one run: the advance happens first, the morning
+ *    on a later run.
+ *
+ * Fails closed when either guard column is absent (a migration not yet
+ * applied): without them the cron could advance or send repeatedly.
+ */
+export function decideDayTurnover(input: {
+  now: Date;
+  timezone: string | null;
+  preferredHour: number | null;
+  lastPushOn: string | null | undefined;
+  morningDueOn: string | null | undefined;
+}): DayTurnoverDecision {
+  const timezone = input.timezone || DEFAULT_TIMEZONE;
+  const localHour = getLocalHour(timezone, input.now);
+  const localDate = getLocalDate(timezone, input.now);
+  const preferredHour = input.preferredHour ?? DEFAULT_PREFERRED_HOUR;
+
+  if (localHour === null || localDate === null) {
+    return { advance: false, sendMorning: false, localDate: null, reason: "bad-timezone" };
+  }
+  if (input.lastPushOn === undefined || input.morningDueOn === undefined) {
+    return { advance: false, sendMorning: false, localDate, reason: "missing-guard-column" };
+  }
+  if (input.lastPushOn !== localDate) {
+    return { advance: true, sendMorning: false, localDate, reason: "advance" };
+  }
+  if (input.morningDueOn === localDate && localHour >= preferredHour) {
+    return { advance: false, sendMorning: true, localDate, reason: "morning" };
+  }
+  return { advance: false, sendMorning: false, localDate, reason: "waiting" };
+}
+
+/**
+ * The next local midnight in an IANA timezone, as a Unix time in seconds:
+ * when the participant's day turns over. Null for an invalid timezone.
+ */
+export function nextLocalMidnight(timezone: string, at: Date): number | null {
+  try {
+    const parts = new Intl.DateTimeFormat("en-US", {
+      timeZone: timezone,
+      hour: "numeric",
+      minute: "numeric",
+      second: "numeric",
+      hour12: false,
+    }).formatToParts(at);
+    const value = (type: string) => Number(parts.find((part) => part.type === type)?.value);
+    const hour = value("hour") % 24;
+    const elapsed = hour * 3600 + value("minute") * 60 + value("second");
+    if ([hour, elapsed].some(Number.isNaN)) return null;
+    return Math.floor(at.getTime() / 1000) + (86400 - elapsed);
+  } catch {
+    return null;
+  }
+}

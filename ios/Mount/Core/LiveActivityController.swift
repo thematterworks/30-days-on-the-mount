@@ -10,9 +10,9 @@ import OSLog
 ///
 /// iOS ends a Live Activity after eight hours active (it lingers on the Lock
 /// Screen up to four more), so a morning activity cannot carry through to the
-/// evening check-in on its own. Phase 3 has the server start the evening one
-/// with a push-to-start token; until then `beginEveningCheckIn` updates or
-/// starts one locally.
+/// evening check-in on its own. The server starts the evening one with the
+/// push-to-start token, updates it with the activity's own token, and ends
+/// it at midnight; opening the app does the same locally.
 struct LiveActivityController: Sendable {
     var isAvailable: Bool {
         ActivityAuthorizationInfo().areActivitiesEnabled
@@ -39,6 +39,42 @@ struct LiveActivityController: Sendable {
     func endDays(before dayNumber: Int) async {
         for activity in Activity<DayActivityAttributes>.activities where activity.attributes.dayNumber < dayNumber {
             await activity.end(nil, dismissalPolicy: .immediate)
+        }
+    }
+
+    /// Hands over Live Activity tokens as iOS issues them, for as long as the
+    /// app runs: the push-to-start token, and each activity's update token
+    /// (including activities the server started).
+    @MainActor
+    func watchTokens(
+        onStartToken: @escaping @MainActor (String) -> Void,
+        onActivityToken: @escaping @MainActor (Int, String) -> Void
+    ) {
+        Task {
+            for await data in Activity<DayActivityAttributes>.pushToStartTokenUpdates {
+                onStartToken(data.hexString)
+            }
+        }
+        Task { @MainActor in
+            for activity in Activity<DayActivityAttributes>.activities {
+                Self.follow(activity, onActivityToken: onActivityToken)
+            }
+            for await activity in Activity<DayActivityAttributes>.activityUpdates {
+                Self.follow(activity, onActivityToken: onActivityToken)
+            }
+        }
+    }
+
+    @MainActor
+    private static func follow(
+        _ activity: Activity<DayActivityAttributes>,
+        onActivityToken: @escaping @MainActor (Int, String) -> Void
+    ) {
+        let day = activity.attributes.dayNumber
+        Task { @MainActor in
+            for await data in activity.pushTokenUpdates {
+                onActivityToken(day, data.hexString)
+            }
         }
     }
 
@@ -74,10 +110,15 @@ struct LiveActivityController: Sendable {
             scriptureReference: day.scriptureReference
         )
         do {
-            // pushType becomes .token in Phase 3, when the server updates it.
-            _ = try Activity.request(attributes: attributes, content: content, pushType: nil)
+            // .token: the server can update it in the evening and end it at
+            // midnight (its token reaches the server through watchTokens).
+            _ = try Activity.request(attributes: attributes, content: content, pushType: .token)
         } catch {
             Logger.liveActivity.error("Could not start Live Activity: \(error.localizedDescription, privacy: .public)")
         }
     }
+}
+
+private extension Data {
+    var hexString: String { map { String(format: "%02x", $0) }.joined() }
 }

@@ -106,7 +106,7 @@ final class JourneyStore {
         progress.finishedStories.insert(day.dayNumber)
         persist()
         if day.dayNumber == progress.currentDay, settings.liveActivities {
-            await liveActivity.startCarrying(day, totalDays: totalDays, until: nextMorning())
+            await liveActivity.startCarrying(day, totalDays: totalDays, until: nextDayBegins())
         }
     }
 
@@ -127,14 +127,15 @@ final class JourneyStore {
     /// hour the evening check-in comes.
     var eveningHour: Int { (settings.morningHour + 11) % 24 }
 
-    /// Whether it's evening now, by the participant's own rhythm: from the
-    /// evening hour until the next morning begins.
+    /// Whether it's evening now: from the evening hour until midnight, when
+    /// the day turns over. (A late morning hour would put the evening past
+    /// midnight, into the next day; it opens at nine instead.)
     func isEvening(now: Date = .now, calendar: Calendar = .current) -> Bool {
-        let hour = calendar.component(.hour, from: now)
-        return eveningHour > settings.morningHour
-            ? (hour >= eveningHour || hour < settings.morningHour)
-            : (hour >= eveningHour && hour < settings.morningHour)
+        calendar.component(.hour, from: now) >= eveningOpens
     }
+
+    /// The hour the evening opens, always before midnight.
+    var eveningOpens: Int { eveningHour > settings.morningHour ? eveningHour : 21 }
 
     /// The evening is done once it's been reflected on or closed in prayer.
     func hasClosedEvening(_ number: Int) -> Bool {
@@ -171,7 +172,7 @@ final class JourneyStore {
         guard settings.liveActivities, let today, progress.hasFinishedToday,
               reflections[today.dayNumber] == nil else { return }
         guard isEvening(now: now, calendar: calendar) else { return }
-        await liveActivity.beginEveningCheckIn(today, totalDays: totalDays, prompt: Self.eveningQuestion, until: nextMorning(after: now, calendar: calendar))
+        await liveActivity.beginEveningCheckIn(today, totalDays: totalDays, prompt: Self.eveningQuestion, until: nextDayBegins(after: now, calendar: calendar))
     }
 
     /// True exactly once per day: the first time today's card is seen after
@@ -241,11 +242,11 @@ final class JourneyStore {
     private func publishSnapshot() {
         guard let today else { return }
         var snapshot = snapshot(of: today, finished: progress.hasFinishedToday)
-        // Tomorrow, and the moment it begins: the next morning hour, when the
-        // server moves the participant on and sends the morning invitation.
+        // Tomorrow, and the moment it begins: midnight, when the server moves
+        // the participant on. (The morning invitation follows at their hour.)
         if let next = day(today.dayNumber + 1) {
             snapshot.following = [self.snapshot(of: next, finished: false)]
-            snapshot.turnsAt = nextMorning()
+            snapshot.turnsAt = nextDayBegins()
         }
         SharedStore.saveSnapshot(snapshot)
         WidgetCenter.shared.reloadAllTimelines()
@@ -264,13 +265,14 @@ final class JourneyStore {
             verse: JourneySnapshot.lockScreenVerse(from: day.scriptureText),
             verseReference: day.scriptureReference,
             eveningPrompt: day.eveningPrompt,
-            eveningHour: (settings.morningHour + 11) % 24
+            eveningHour: eveningOpens
         )
     }
 
-    /// The next time the morning hour comes round: when a new day begins.
-    func nextMorning(after date: Date = .now, calendar: Calendar = .current) -> Date {
-        let today = calendar.date(bySettingHour: settings.morningHour, minute: 0, second: 0, of: date) ?? date
-        return today > date ? today : calendar.date(byAdding: .day, value: 1, to: today) ?? today
+    /// The next midnight: when a new day begins, on the server, in the app
+    /// and in the widgets.
+    func nextDayBegins(after date: Date = .now, calendar: Calendar = .current) -> Date {
+        calendar.nextDate(after: date, matching: DateComponents(hour: 0, minute: 0, second: 0), matchingPolicy: .nextTime)
+            ?? calendar.startOfDay(for: date).addingTimeInterval(86_400)
     }
 }

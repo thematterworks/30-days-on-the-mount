@@ -45,6 +45,8 @@ export type UserRow = {
   premium_granted_at: string | null;
   /** Local calendar date (YYYY-MM-DD, in the participant's timezone) of their most recent daily curriculum push. */
   last_push_on: string | null;
+  /** Local date whose morning message is still to be sent (set at the midnight turnover, cleared after the send). */
+  morning_due_on?: string | null;
   /** Local date of the last midday notification. */
   midday_sent_on: string | null;
   /** Whether they want the midday notification (Profile → Notifications). */
@@ -269,6 +271,9 @@ export type DeviceRow = {
   apns_token: string;
   phone_number: string;
   live_activity_token: string | null;
+  /** The running Live Activity's update token, and the day it shows. */
+  activity_token?: string | null;
+  activity_day?: number | null;
   environment: "development" | "production";
   updated_at: string;
 };

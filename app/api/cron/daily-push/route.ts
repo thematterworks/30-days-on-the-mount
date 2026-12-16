@@ -6,29 +6,23 @@ import { bareDayTitle, deliverProgramMessage, isUnsubscribedRecipientError } fro
 import { sendCurriculumEmail } from "@/lib/email";
 import { getEmailTheme } from "@/lib/system-config";
 import { cleanupExpiredMagicLinks, mintMagicLink } from "@/lib/participant-auth";
-import { decideDailyPush } from "@/lib/timezone";
+import { decideDayTurnover } from "@/lib/timezone";
+import { endDayCards } from "@/lib/live-activity";
 
 export const maxDuration = 300;
 
 /**
- * Daily push: runs hourly (see .github/workflows/scheduled-messaging.yml —
- * not a Vercel cron). For every active participant
- * who has reached their preferred local hour and has not already been pushed
- * today (users.last_push_on, in their own timezone), it sends the *next* day's
- * curriculum template (current_day + 1) and advances current_day to match,
- * then — if they opted into email during onboarding — sends the same day's
- * content by email.
+ * Daily push: runs hourly (scheduled from Supabase pg_cron). For every active
+ * participant it does one of two things, per decideDayTurnover:
  *
- * Delivery is idempotent per participant per local day: running this endpoint
- * any number of times within one of their days delivers at most one day of
- * curriculum.
+ *  - On the first run after their local midnight, advances current_day to the
+ *    next day, quietly. The day turns over at midnight, in the app and the
+ *    widgets alike.
+ *  - Once their morning hour comes, sends that day's morning message
+ *    (notification, and text or email where they chose them).
  *
- * current_day for an active participant always reflects the last day
- * actually delivered — Day 0 is sent in real time by the webhook's
- * completeOnboardingAndActivate() when a pending participant finishes
- * onboarding, not by this cron. So the first run after activation must send
- * Day 1, not resend Day 0; querying curriculum_days by current_day + 1 is
- * what makes that correct instead of duplicating the welcome message.
+ * Each is at most once per participant per local day: last_push_on guards
+ * the advance, morning_due_on the morning message.
  */
 export async function GET(request: NextRequest) {
   const authHeader = request.headers.get("authorization");
@@ -64,7 +58,7 @@ export async function GET(request: NextRequest) {
   let failed = 0;
   let completed = 0;
   let autoOptedOut = 0;
-  let alreadySentToday = 0;
+  let advanced = 0;
   let missingGuardColumn = 0;
   let emailsSent = 0;
   let emailsFailed = 0;
@@ -74,56 +68,76 @@ export async function GET(request: NextRequest) {
   for (const user of activeUsers ?? []) {
     eligible += 1;
 
-    // See decideDailyPush: at most one push per participant per local day,
-    // eligible at or after their hour so a late run delays rather than loses
-    // a day. completeOnboardingAndActivate stamps last_push_on at activation,
-    // which is what stops a Day 0 welcome and a Day 1 push landing together.
-    const decision = decideDailyPush({
+    // See decideDayTurnover: the day advances on the first run after the
+    // participant's local midnight, and the morning message follows at their
+    // morning hour. Activation stamps last_push_on with the signup date and
+    // leaves morning_due_on empty, so nobody advances or is sent a morning
+    // message on the day they arrive.
+    const decision = decideDayTurnover({
       now,
       timezone: user.timezone,
       preferredHour: user.preferred_delivery_hour,
       lastPushOn: user.last_push_on,
+      morningDueOn: user.morning_due_on,
     });
-    if (!decision.due) {
-      if (decision.reason === "already-sent-today") alreadySentToday += 1;
-      if (decision.reason === "missing-guard-column") missingGuardColumn += 1;
-      continue;
-    }
+    if (decision.reason === "missing-guard-column") missingGuardColumn += 1;
     const localDate = decision.localDate;
+    if (!localDate || (!decision.advance && !decision.sendMorning)) continue;
 
     processed += 1;
-    const nextDay = user.current_day + 1;
 
+    if (decision.advance) {
+      const nextDay = user.current_day + 1;
+      const { data: next } = await supabase
+        .from("curriculum_days")
+        .select("day_number")
+        .eq("day_number", nextDay)
+        .maybeSingle();
+
+      if (!next) {
+        // curriculum_days is keyed 0-31 — no row for nextDay means the
+        // participant just finished the last day (31).
+        await supabase.from("users").update({ status: "completed" }).eq("phone_number", user.phone_number);
+        await endDayCards(user.phone_number).catch((error) => console.error("Couldn't end Live Activity", error));
+        completed += 1;
+        continue;
+      }
+
+      // evening_completed: true closes out any unanswered evening check-in
+      // from the day just ended — otherwise a stale evening_sent_at /
+      // evening_completed=false pair would route the participant's next reply
+      // (to the new day) through the evening pastoral-care persona.
+      await supabase
+        .from("users")
+        .update({ current_day: nextDay, evening_completed: true, last_push_on: localDate, morning_due_on: localDate })
+        .eq("phone_number", user.phone_number);
+      // Yesterday's Lock Screen card comes down with the day.
+      await endDayCards(user.phone_number).catch((error) => console.error("Couldn't end Live Activity", error));
+      advanced += 1;
+      continue;
+    }
+
+    // The morning message for the day they're on, opened at midnight.
+    const day = user.current_day;
     const { data: curriculumDay } = await supabase
       .from("curriculum_days")
       .select("template_name, title, fallback_text, hook_text, morning_push_text")
-      .eq("day_number", nextDay)
+      .eq("day_number", day)
       .maybeSingle();
 
     if (!curriculumDay) {
-      // curriculum_days is keyed 0-31 — no row for nextDay means the
-      // participant just finished the last delivered day (31).
-      await supabase.from("users").update({ status: "completed" }).eq("phone_number", user.phone_number);
-      completed += 1;
+      await supabase.from("users").update({ morning_due_on: null }).eq("phone_number", user.phone_number);
       continue;
     }
 
     let smsBody = `${curriculumDay.title}\n\n${curriculumDay.fallback_text}`;
 
     // Every daily SMS carries a fresh magic link (a persistent 30-day key,
-    // per lib/participant-auth.ts), deep-linked to the day being delivered so
-    // the participant lands on today's reading rather than the journey index.
-    // Access is universal-premium now, so there's no tier gate — just the
-    // channel: an inline link works in a free-text SMS body. (WhatsApp is
-    // retired; if a legacy whatsapp row exists, its fixed template can't
-    // carry an arbitrary URL, so it's skipped rather than failing.)
-    //
-    // nextDay is safe to link even though current_day is only advanced after
-    // a successful send below: the participant receives the text after that
-    // update lands, and if the update failed the day page simply redirects
-    // them to /journey instead of erroring.
+    // per lib/participant-auth.ts), deep-linked to the day so the participant
+    // lands on today's reading rather than the journey index. (WhatsApp is
+    // retired; a legacy whatsapp row's fixed template can't carry a URL.)
     if (user.channel === "sms") {
-      const link = await mintMagicLink(user.phone_number, nextDay);
+      const link = await mintMagicLink(user.phone_number, day);
       if (link) {
         smsBody += `\n\nStep into today in the app: ${link.url}`;
         linksAppended += 1;
@@ -135,11 +149,11 @@ export async function GET(request: NextRequest) {
       whatsappTemplateName: curriculumDay.template_name,
       smsBody,
       notification: {
-        title: `Day ${nextDay} · ${bareDayTitle(curriculumDay.title)}`,
+        title: `Day ${day} · ${bareDayTitle(curriculumDay.title)}`,
         body: curriculumDay.morning_push_text?.trim() || curriculumDay.hook_text?.trim() || "Today's invitation is waiting.",
-        link: `mount://day/${nextDay}`,
-        dayNumber: nextDay,
-        collapseId: `day-${nextDay}`,
+        link: `mount://day/${day}`,
+        dayNumber: day,
+        collapseId: `day-${day}`,
       },
     });
 
@@ -166,16 +180,7 @@ export async function GET(request: NextRequest) {
     }
 
     succeeded += 1;
-    // evening_completed: true closes out any unanswered evening check-in
-    // from the previous day now that a new day's curriculum has gone out —
-    // otherwise a stale evening_sent_at/evening_completed=false pair would
-    // cause this participant's next reply (to today's new content) to be
-    // misrouted through the evening pastoral-care persona instead of the
-    // normal daily reflection AI.
-    await supabase
-      .from("users")
-      .update({ current_day: nextDay, evening_completed: true, last_push_on: localDate })
-      .eq("phone_number", user.phone_number);
+    await supabase.from("users").update({ morning_due_on: null }).eq("phone_number", user.phone_number);
 
     if (user.wants_email && user.email_address) {
       const emailResult = await sendCurriculumEmail({
@@ -201,9 +206,9 @@ export async function GET(request: NextRequest) {
     failed,
     completed,
     autoOptedOut,
-    alreadySentToday,
-    // Non-zero means migration 0015 has not been applied and NO pushes are
-    // going out. Deliberately fail-closed — see decideDailyPush.
+    advanced,
+    // Non-zero means migration 0015 or 0030 has not been applied and no day
+    // is turning over. Deliberately fail-closed — see decideDayTurnover.
     missingGuardColumn,
     emailsSent,
     emailsFailed,
