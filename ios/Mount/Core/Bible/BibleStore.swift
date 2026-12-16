@@ -15,6 +15,8 @@ final class BibleStore {
     var focusVerse: VerseID?
 
     private let database: BibleDatabase?
+    /// The word-by-word layer (interlinear, Strong's, lexicons) for word studies.
+    private let words: WordsDatabase?
     private static let locationKey = "bible.location.v1"
     private static let highlightsKey = "bible.highlights.v1"
 
@@ -25,6 +27,7 @@ final class BibleStore {
             database = nil
             loadError = error.localizedDescription
         }
+        words = try? WordsDatabase()
         location = SharedStore.defaults.data(forKey: Self.locationKey)
             .flatMap { try? JSONDecoder().decode(ChapterRef.self, from: $0) } ?? .sermonOnTheMount
         highlights = SharedStore.defaults.data(forKey: Self.highlightsKey)
@@ -87,6 +90,31 @@ final class BibleStore {
     func highlightedVerses() async -> [BibleVerse] {
         guard let database else { return [] }
         return (try? await database.verses(highlights.sorted())) ?? []
+    }
+
+    // MARK: - Word studies
+
+    var hasWordStudies: Bool { words != nil }
+
+    func interlinear(_ verses: [VerseID]) async throws -> [InterlinearWord] {
+        guard let words else { throw WordsDatabase.Failure.missing }
+        return try await words.words(in: verses)
+    }
+
+    func lexicon(_ strongs: String) async throws -> LexiconEntry? {
+        guard let words else { throw WordsDatabase.Failure.missing }
+        return try await words.lexicon(strongs)
+    }
+
+    func occurrences(of strongs: String) async throws -> [WordOccurrence] {
+        guard let words else { throw WordsDatabase.Failure.missing }
+        return try await words.occurrences(of: strongs)
+    }
+
+    func text(of verses: [VerseID]) async throws -> [VerseID: String] {
+        guard let database else { throw BibleDatabase.Failure.missing }
+        let found = try await database.verses(verses)
+        return Dictionary(found.map { ($0.id, $0.text) }, uniquingKeysWith: { first, _ in first })
     }
 
     func reference(for text: String) -> ScriptureReference.Parsed? {

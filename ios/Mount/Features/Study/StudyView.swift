@@ -4,6 +4,8 @@ import SwiftUI
 struct StudyRequest: Identifiable, Hashable {
     let reference: String
     let text: String
+    /// The verses themselves, for the word-by-word view.
+    var verses: [VerseID] = []
     var id: String { reference }
 }
 
@@ -15,6 +17,7 @@ struct StudyView: View {
     let request: StudyRequest
 
     @Environment(AppModel.self) private var model
+    @Environment(\.dismiss) private var dismiss
     @State private var study: ScriptureStudy?
     @State private var problem: String?
     /// Still being written: sections appear as they're ready.
@@ -34,6 +37,15 @@ struct StudyView: View {
                         .font(.zoeSerif(.body).italic())
                         .foregroundStyle(Zoe.ink.opacity(0.85))
                         .lineSpacing(5)
+                }
+
+                // From the interlinear itself, so it's here at once, before
+                // the written study arrives.
+                if !request.verses.isEmpty, model.bible.hasWordStudies {
+                    WordByWordView(verses: request.verses) { verse in
+                        dismiss()
+                        model.openVerse(verse)
+                    }
                 }
 
                 if let study {

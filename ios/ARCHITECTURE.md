@@ -44,11 +44,21 @@ words appear exactly as printed. (It was first rebuilt from the interlinear
 HTML in about half the verses.) Verse IDs use Qara's BBCCCVVV scheme so
 highlights can sync.
 
+`Mount/Resources/Words.sqlite` — the word-by-word layer under it, built by
+`scripts/build-ios-words.py` from the Berean interlinear tables (the
+interlinear Bible Hub shows), Strong's (Greek and Hebrew), Abbott-Smith (via
+STEPBible, CC BY) and Brown-Driver-Briggs (via Open Scriptures, CC BY). Study →
+Word by word shows each verse's English with the Hebrew or Greek beneath, in
+English or original order; tapping a word opens a card with its parsing,
+dictionary form, Strong's entry, the fuller lexicon, how the BSB translates
+it and every occurrence. Every fact on a card is quoted from those sources;
+none is generated. About 37 MB.
+
 Built: reader, book/chapter picker, search by words or reference ("jn 3:16"),
-verse selection with Highlight / Copy / Ask the companion, "read in context"
-from each day's scripture. Next from Qara, in order: notes, interlinear word
-study (the source tables already carry the Hebrew/Greek), the AI scholar
-merged into the one companion, reading plans, groups and the prayer wall.
+verse selection with Highlight / Copy / Study / Ask the companion, word
+studies, "read in context" from each day's scripture. Next from Qara, in
+order: notes, the AI scholar merged into the one companion, reading plans,
+groups and the prayer wall.
 
 ---
 

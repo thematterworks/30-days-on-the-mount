@@ -415,6 +415,17 @@ final class AppModel {
         }
     }
 
+    /// Opens one verse in the Bible tab: a concordance line or a lexicon
+    /// reference on a word card.
+    func openVerse(_ id: VerseID) {
+        Task {
+            if bible.books.isEmpty { await bible.load() }
+            storyRoute = nil
+            selectedTab = .bible
+            await bible.open(ChapterRef(book: id.book, chapter: id.chapter), focus: id.verse)
+        }
+    }
+
     /// Hands a passage to the companion as the start of a message.
     func askCompanion(about passage: String, label: String) {
         selectedTab = .companion

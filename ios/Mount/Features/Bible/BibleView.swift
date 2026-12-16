@@ -41,7 +41,11 @@ struct BibleView: View {
         .task {
             guard ProcessInfo.processInfo.arguments.contains("-previewStudy") else { return }
             try? await Task.sleep(for: .seconds(1.5))
-            studying = StudyRequest(reference: "Matthew 5:3", text: "Blessed are the poor in spirit, for theirs is the kingdom of heaven.")
+            studying = StudyRequest(
+                reference: "Matthew 5:3",
+                text: "Blessed are the poor in spirit, for theirs is the kingdom of heaven.",
+                verses: [VerseID(book: 40, chapter: 5, verse: 3)]
+            )
         }
         #endif
     }
@@ -326,7 +330,7 @@ struct BibleView: View {
     }
 
     private func studySelection() {
-        studying = StudyRequest(reference: model.bible.label(for: selection), text: selectedText)
+        studying = StudyRequest(reference: model.bible.label(for: selection), text: selectedText, verses: selection.sorted())
         selection = []
     }
 
