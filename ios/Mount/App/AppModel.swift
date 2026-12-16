@@ -16,12 +16,11 @@ final class AppModel {
 
     struct StoryRoute: Identifiable, Hashable {
         let dayNumber: Int
-        /// Opens at this screen rather than the beginning: "Going deeper"
-        /// from the midday notification, the reflection from the evening's.
-        var opensAt: StoryScreen?
         /// Which half of the day opens. Nil: whichever the day is at.
         var part: StoryPart?
-        var id: Int { dayNumber }
+        /// Every opening is a new one: a story always begins at its first
+        /// card, never where it was last left.
+        let id = UUID()
     }
 
     let session: SessionStore
@@ -396,7 +395,8 @@ final class AppModel {
             pendingGroup = id
             isProfilePresented = true
         case .deeper(let number):
-            openDay(number) { StoryRoute(dayNumber: number, opensAt: .exegesis) }
+            // The midday nudge back into the morning, from its beginning.
+            openDay(number) { StoryRoute(dayNumber: number, part: .morning) }
         case .reflect(let number):
             openDay(number) { StoryRoute(dayNumber: number, part: .evening) }
         case .companion:

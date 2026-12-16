@@ -12,9 +12,6 @@ import SwiftUI
 /// breaths before the reading, which can be stepped past at any moment.
 struct GuidedStoryView: View {
     let day: JourneyDay
-    /// Opened from a notification: straight to "Going deeper" (midday) or
-    /// the reflection (evening), past the threshold.
-    var opensAt: StoryScreen?
     /// Which half of the day: the morning's invitation, the evening's
     /// reflection, or both, for a day being revisited.
     @State var part: StoryPart
@@ -27,12 +24,9 @@ struct GuidedStoryView: View {
     @State private var reading = StoryReading()
     @State private var hasCrossed = false
 
-    init(day: JourneyDay, opensAt: StoryScreen? = nil, part: StoryPart) {
+    init(day: JourneyDay, part: StoryPart) {
         self.day = day
-        self.opensAt = opensAt
-        // A notification into the evening opens the evening.
-        let evening = opensAt.map { StoryScreen.evening.contains($0) } ?? false
-        _part = State(initialValue: evening && part == .morning ? .evening : part)
+        _part = State(initialValue: part)
     }
 
     var body: some View {
@@ -78,7 +72,6 @@ struct GuidedStoryView: View {
     /// Returning to a finished day, or an earlier one, goes straight in.
     private var showsThreshold: Bool {
         model.settings.thresholdBreaths
-            && opensAt == nil
             && part != .evening
             && day.dayNumber == model.journey.progress.currentDay
             && !model.journey.hasFinished(day.dayNumber)
@@ -163,7 +156,8 @@ struct GuidedStoryView: View {
         .environment(\.briskArrivals, true)
         .sensoryFeedback(.impact(flexibility: .rigid, intensity: 0.75), trigger: index)
         .task {
-            var start = opensAt.flatMap { screens.firstIndex(of: $0) } ?? 0
+            // Always from the beginning. (`-previewStoryCard` aside.)
+            var start = 0
             #if DEBUG
             if Self.startingCard > 0 { start = Self.startingCard }
             #endif

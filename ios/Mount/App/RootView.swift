@@ -54,8 +54,8 @@ struct RootView: View {
             if let day = model.journey.day(route.dayNumber) {
                 // The day's title grows into its story, and the story shrinks
                 // back into the day when closed.
-                GuidedStoryView(day: day, opensAt: route.opensAt,
-                                part: route.part ?? model.journey.defaultPart(for: day.dayNumber))
+                GuidedStoryView(day: day, part: route.part ?? model.journey.defaultPart(for: day.dayNumber))
+                    .id(route.id)
                     .navigationTransition(.zoom(sourceID: route.dayNumber, in: zoom))
             }
         }

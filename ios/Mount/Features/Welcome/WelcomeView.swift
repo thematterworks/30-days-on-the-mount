@@ -136,7 +136,7 @@ enum WelcomeScene: Int, CaseIterable {
         case .path:
             "Each morning you'll have an opportunity to step into one small piece of the Sermon, about fifteen minutes long. There's nothing to catch up on and nothing to master. You only ever take the next step."
         case .rhythm:
-            "Seven short movements, always in the same order, so the shape becomes familiar and the words can do their work."
+            "Out into the day in the morning, home again in the evening. Always in the same order, so the shape becomes familiar and the words can do their work."
         case .liveIt:
             "Each day ends with one simple practice to carry with you. Add the 30 Days on the Mount widget to your Home Screen or Lock Screen and the day stays in view: touch and hold an empty spot, tap Edit, then Add Widget."
         case .companion:
@@ -427,30 +427,40 @@ private struct VoicesCarousel: View {
     }
 }
 
-/// The six movements of a day, as one quiet list.
+/// The whole day, morning and evening, as one quiet list.
 private struct Movements: View {
-    private let movements = [
-        ("Arrive", "a word to open the day"),
-        ("Hear", "the passage, read slowly"),
-        ("Understand", "a short teaching"),
-        ("Go deeper", "the world behind the words"),
-        ("Word study", "one word, opened up"),
-        ("Respond", "write or speak your answer"),
-        ("Release", "a practice to carry with you"),
+    private let halves = [
+        ("Morning", [
+            ("Arrive", "a moment to breathe"),
+            ("Invitation", "today's practice"),
+            ("Verse", "the passage, read slowly"),
+            ("Go deeper", "the world behind the words"),
+            ("Word study", "one word, opened up"),
+            ("Surrender", "a prayer to send you out"),
+        ]),
+        ("Evening", [
+            ("Coming back", "let the day settle"),
+            ("What happened?", "write or speak it"),
+            ("Walking with others", "what others are carrying"),
+            ("Evening prayer", "a guided close to the day"),
+        ]),
     ]
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 11) {
-            ForEach(Array(movements.enumerated()), id: \.offset) { index, movement in
-                HStack(alignment: .firstTextBaseline, spacing: 14) {
-                    Text("\(index + 1)").font(.zoeDisplay(19)).foregroundStyle(Zoe.peach).frame(width: 16)
-                    Text("\(Text(movement.0).fontWeight(.semibold).foregroundStyle(Zoe.ink)) — \(movement.1)")
-                        .font(.zoeSerif(.callout))
-                        .foregroundStyle(Zoe.inkMuted)
-                        .fixedSize(horizontal: false, vertical: true)
+        VStack(alignment: .leading, spacing: 16) {
+            ForEach(halves, id: \.0) { half, movements in
+                VStack(alignment: .leading, spacing: 8) {
+                    Text(half).zoeLabelStyle(Zoe.peach)
+                    ForEach(movements, id: \.0) { movement in
+                        Text("\(Text(movement.0).fontWeight(.semibold).foregroundStyle(Zoe.ink)) — \(movement.1)")
+                            .font(.zoeSerif(.callout))
+                            .foregroundStyle(Zoe.inkMuted)
+                            .fixedSize(horizontal: false, vertical: true)
+                    }
                 }
             }
         }
+        .frame(maxWidth: .infinity, alignment: .leading)
     }
 }
 
