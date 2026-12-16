@@ -436,6 +436,7 @@ private struct Movements: View {
             ("Verse", "the passage, read slowly"),
             ("Go deeper", "the world behind the words"),
             ("Word study", "one word, opened up"),
+            ("For the road", "a word of encouragement"),
             ("Surrender", "a prayer to send you out"),
         ]),
         ("Evening", [

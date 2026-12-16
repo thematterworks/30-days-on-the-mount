@@ -286,7 +286,11 @@ extension JourneyDay {
             eveningPrompt: nonEmpty(remote.eveningPrompt) ?? eveningPrompt,
             morningQuestion: nonEmpty(remote.morningQuestion) ?? morningQuestion,
             thresholdTitle: nonEmpty(remote.thresholdTitle) ?? thresholdTitle,
-            thresholdLine: nonEmpty(remote.thresholdLine) ?? thresholdLine
+            thresholdLine: nonEmpty(remote.thresholdLine) ?? thresholdLine,
+            // Not on the server yet: the bundled words carry through.
+            encouragement: encouragement,
+            morningPrayer: morningPrayer,
+            eveningPrayer: eveningPrayer
         )
     }
 }

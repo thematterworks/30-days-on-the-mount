@@ -77,17 +77,17 @@ struct CurriculumTests {
     @Test func omitsTheTeachingScreenWhenThereIsNoVideo() async throws {
         let day = try #require(try await BundledCurriculumSource().loadDays().first)
         #expect(day.teachingVideoURL == nil)
-        #expect(StoryScreen.screens(for: day) == [.hook, .scripture, .exegesis, .wordStudy, .surrender])
+        #expect(StoryScreen.screens(for: day) == [.hook, .scripture, .exegesis, .wordStudy, .encouragement, .surrender])
     }
 
     @Test func splitsTheDayIntoMorningAndEvening() async throws {
         let day = try #require(try await BundledCurriculumSource().loadDays().first)
         #expect(StoryScreen.screens(for: day, part: .evening) == [.comingBack, .reflection, .together, .eveningPrayer])
         // Revisiting, the day runs from the word study straight into the evening.
-        #expect(StoryScreen.screens(for: day, part: .whole) == [.hook, .scripture, .exegesis, .wordStudy, .reflection, .together, .eveningPrayer])
-        var encouraged = day
-        encouraged.encouragement = "Keep going."
-        #expect(StoryScreen.screens(for: encouraged).contains(.encouragement))
+        #expect(StoryScreen.screens(for: day, part: .whole) == [.hook, .scripture, .exegesis, .wordStudy, .encouragement, .reflection, .together, .eveningPrayer])
+        var quiet = day
+        quiet.encouragement = nil
+        #expect(!StoryScreen.screens(for: quiet).contains(.encouragement))
     }
 }
 
@@ -194,6 +194,7 @@ struct MobileAPITests {
         #expect(merged.title == "Edited title")
         #expect(merged.hookText == bundled.hookText)
         #expect(merged.exegesisText == bundled.exegesisText)
+        #expect(merged.encouragement == bundled.encouragement)
         #expect(merged.practiceTitle == bundled.practiceTitle)
         #expect(merged.teachingVideoURL?.absoluteString == "https://example.com/v.mp4")
         #expect(merged.morningQuestion == "What would it feel like to stop defending yourself today?")
