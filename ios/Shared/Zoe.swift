@@ -99,3 +99,72 @@ extension View {
         background(Zoe.gradient.ignoresSafeArea())
     }
 }
+
+// MARK: - Titles that never break a word
+
+extension ZoeType {
+    /// The longest single word in a title: the one that must fit on a line.
+    static func longestWord(in text: String) -> String {
+        text.split(whereSeparator: \.isWhitespace).map(String.init).max { $0.count < $1.count } ?? text
+    }
+
+    /// For small spaces whose width isn't known (widgets, Live Activities):
+    /// shrinks the type when the longest word runs past `fits` characters,
+    /// so "Objectification" is set smaller rather than hyphenated.
+    static func wordSafeSize(_ size: CGFloat, for text: String, fits characters: Int) -> CGFloat {
+        let longest = longestWord(in: text).count
+        guard longest > characters else { return size }
+        return (size * CGFloat(characters) / CGFloat(longest)).rounded(.down)
+    }
+}
+
+#if canImport(UIKit) && !os(watchOS)
+import UIKit
+
+/// A large title that shrinks until its longest word fits on one line,
+/// instead of letting SwiftUI break the word across lines ("Objectificatio /
+/// n"). Short titles keep their full size; the title still wraps between
+/// words as usual. It takes the full width it's offered, to measure it.
+struct WordSafeTitle: View {
+    let text: String
+    let size: CGFloat
+    var alignment: TextAlignment = .center
+    var relativeTo: Font.TextStyle = .largeTitle
+
+    @ScaledMetric private var scale: CGFloat = 1
+    @State private var width: CGFloat = 0
+
+    init(_ text: String, size: CGFloat, alignment: TextAlignment = .center, relativeTo: Font.TextStyle = .largeTitle) {
+        self.text = text
+        self.size = size
+        self.alignment = alignment
+        self.relativeTo = relativeTo
+        _scale = ScaledMetric(wrappedValue: 1, relativeTo: relativeTo)
+    }
+
+    var body: some View {
+        Text(text)
+            .font(.custom(ZoeType.displayFamily, fixedSize: fittedSize))
+            .multilineTextAlignment(alignment)
+            .frame(maxWidth: .infinity, alignment: frameAlignment)
+            .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { width = $0 }
+    }
+
+    private var fittedSize: CGFloat {
+        let full = size * scale
+        guard width > 0 else { return full }
+        let word = ZoeType.longestWord(in: text) as NSString
+        guard let font = UIFont(name: ZoeType.displayFamily, size: full) else { return full }
+        let needed = word.size(withAttributes: [.font: font]).width * 1.04
+        return needed > width ? (full * width / needed).rounded(.down) : full
+    }
+
+    private var frameAlignment: Alignment {
+        switch alignment {
+        case .leading: .leading
+        case .trailing: .trailing
+        default: .center
+        }
+    }
+}
+#endif

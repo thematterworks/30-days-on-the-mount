@@ -7,7 +7,7 @@ import SwiftUI
 /// how to take part, and what they may find. It ends with an invitation to
 /// begin, then the welcome film, then Day 1.
 ///
-/// Twelve scenes, swiped through vertically like the journey itself. Each is
+/// Eleven scenes, swiped through vertically like the journey itself. Each is
 /// composed natively from the brand's own language — the mountain line, the
 /// peach light, serif words on the gradient — and moves quietly.
 struct WelcomeView: View {
@@ -89,7 +89,7 @@ struct WelcomeView: View {
 // MARK: - The scenes
 
 enum WelcomeScene: Int, CaseIterable {
-    case breathe, hillside, firstWord, voices, path, rhythm, liveIt, companion, grace, notReady, life, begin
+    case breathe, hillside, firstWord, voices, path, rhythm, liveIt, companion, notReady, life, begin
 
     var eyebrow: String {
         switch self {
@@ -99,9 +99,8 @@ enum WelcomeScene: Int, CaseIterable {
         case .voices: "Why these words"
         case .path: "How it works"
         case .rhythm: "Each day"
-        case .liveIt: "Taking part"
+        case .liveIt: "Keep it close"
         case .companion: "Your companion"
-        case .grace: "Grace over streaks"
         case .notReady: "If this is all new"
         case .life: "What you may find"
         case .begin: "Day 1"
@@ -116,9 +115,8 @@ enum WelcomeScene: Int, CaseIterable {
         case .voices: "Words that wouldn't stay on the hill"
         case .path: "Thirty days, one step at a time"
         case .rhythm: "Every day moves like a breath"
-        case .liveIt: "Then go and live it"
+        case .liveIt: "Carry the day with you"
         case .companion: "Someone to walk with"
-        case .grace: "The mountain is still here"
         case .notReady: "You don't have to be ready"
         case .life: "Life, to the full"
         case .begin: "Your journey on the mount begins"
@@ -134,17 +132,15 @@ enum WelcomeScene: Int, CaseIterable {
         case .firstWord:
             "The very first word he spoke was \u{201C}blessed\u{201D} — said over people who didn't feel blessed at all."
         case .voices:
-            "For two thousand years these three chapters have unsettled and rebuilt people, inside the church and far beyond it."
+            "For two thousand years these three chapters have unsettled and rebuilt people, inside the church and far beyond it. Now you have the opportunity to discover the fruit of this sermon for yourself."
         case .path:
-            "Each morning one new day opens: a small piece of the Sermon, about fifteen minutes long. There's nothing to catch up on and nothing to master. You only ever take the next step."
+            "Each morning you'll have an opportunity to step into one small piece of the Sermon, about fifteen minutes long. There's nothing to catch up on and nothing to master. You only ever take the next step."
         case .rhythm:
-            "Six short movements, always in the same order, so the shape becomes familiar and the words can do their work."
+            "Seven short movements, always in the same order, so the shape becomes familiar and the words can do their work."
         case .liveIt:
-            "Each day ends with one simple practice to carry with you. It waits quietly on your Lock Screen, and in the evening you'll be asked how it went. This is where the change happens — not in what you read, but in what you try."
+            "Each day ends with one simple practice to carry with you. Add the 30 Days on the Mount widget to your Home Screen or Lock Screen and the day stays in view: touch and hold an empty spot, tap Edit, then Add Widget."
         case .companion:
-            "Throughout the journey you'll have a companion to talk with. Bring it whatever the day stirs up: questions, doubts, the parts that don't make sense yet. It won't lecture you. It listens, asks good questions, and helps you notice what God might be doing."
-        case .grace:
-            "There are no streaks to keep and nothing to fail. If you miss a day, it simply waits for you. Come back whenever you're ready and pick up where you left off."
+            "Bring it whatever the day stirs up: questions, doubts, the parts that don't make sense yet. It listens, asks good questions, and helps you notice what God might be doing. Try it now."
         case .notReady:
             "Maybe you've never opened a Bible. Maybe you've opened it so often you no longer feel anything. Either way, you're welcome here. You don't need the background or the right beliefs first. Bring your questions — they're part of the way."
         case .life:
@@ -193,8 +189,7 @@ private struct WelcomeSceneView: View {
         case .voices: VoicesCarousel(isActive: isActive)
         case .path: PathOfDays(isActive: isActive).frame(height: 140)
         case .liveIt: LockScreenGlimpse()
-        case .companion: JournalGlimpse()
-        case .grace: DrawnMountain(isActive: isActive, width: 170)
+        case .companion: EmptyView()
         case .life:
             Text("ζωή")
                 .font(.zoeDisplay(84))
@@ -233,6 +228,9 @@ private struct WelcomeSceneView: View {
             .arrival(isActive, order: 3)
         if scene == .rhythm {
             Movements().arrival(isActive, order: 4)
+        }
+        if scene == .companion {
+            CompanionTryIt().arrival(isActive, order: 4)
         }
     }
 
@@ -436,6 +434,7 @@ private struct Movements: View {
         ("Hear", "the passage, read slowly"),
         ("Understand", "a short teaching"),
         ("Go deeper", "the world behind the words"),
+        ("Word study", "one word, opened up"),
         ("Respond", "write or speak your answer"),
         ("Release", "a practice to carry with you"),
     ]
@@ -478,43 +477,111 @@ private struct LockScreenGlimpse: View {
             .padding(14)
             .background(.black.opacity(0.35), in: RoundedRectangle(cornerRadius: 22, style: .continuous))
 
-            HStack {
-                Image(systemName: "moon.stars").foregroundStyle(Zoe.peach)
-                Text("How did today's practice meet you?")
-                    .font(.zoeSerif(.footnote).italic())
-                    .foregroundStyle(Zoe.ink.opacity(0.85))
-                Spacer(minLength: 0)
-            }
-            .padding(.horizontal, 14)
-            .padding(.vertical, 10)
-            .background(Zoe.ink.opacity(0.08), in: RoundedRectangle(cornerRadius: 16, style: .continuous))
         }
         .frame(maxWidth: 320)
         .accessibilityElement(children: .ignore)
-        .accessibilityLabel("Your day's practice on the Lock Screen, and an evening question")
+        .accessibilityLabel("The day's practice in the widget")
     }
 }
 
-/// What the companion conversation feels like: a journal, not a chat.
-private struct JournalGlimpse: View {
+/// The companion, live: a first question to tap (or your own words), and
+/// its answer right here. What's said joins the real conversation, so it's
+/// waiting in the Companion tab afterwards.
+private struct CompanionTryIt: View {
+    @Environment(AppModel.self) private var model
+    @State private var draft = ""
+    @State private var asked: String?
+    @State private var sentFrom = 0
+    @FocusState private var isComposing: Bool
+
+    private let starters = [
+        "I don't think I'm very spiritual. Does this still work for me?",
+        "What does \u{201C}poor in spirit\u{201D} actually mean?",
+    ]
+
     var body: some View {
+        let companion = model.companion
+        // The answer to the question just asked: the companion's message
+        // that follows it.
+        let reply = asked == nil ? nil : companion.messages.dropFirst(sentFrom).first { $0.author == .companion }
         VStack(alignment: .leading, spacing: 14) {
-            Text("I don't think I'm very spiritual. Does this still work for me?")
-                .font(.callout)
-                .foregroundStyle(Zoe.inkMuted)
-                .multilineTextAlignment(.trailing)
-                .frame(maxWidth: .infinity, alignment: .trailing)
-                .padding(.leading, 40)
-            Text("The first people Jesus called blessed were the ones who felt they had nothing to bring. What makes you feel you're not spiritual enough?")
-                .font(.zoeSerif(.callout))
-                .foregroundStyle(Zoe.ink)
-                .lineSpacing(4)
+            if let asked {
+                Text(asked)
+                    .font(.callout)
+                    .foregroundStyle(Zoe.inkMuted)
+                    .multilineTextAlignment(.trailing)
+                    .frame(maxWidth: .infinity, alignment: .trailing)
+                    .padding(.leading, 40)
+                if let reply {
+                    // The whole conversation lives in the Companion tab; here a
+                    // long answer is kept to the card.
+                    replyText(reply.text)
+                        .transition(.opacity)
+                } else if let error = companion.lastError, !companion.isSending {
+                    Text(error).font(.footnote).foregroundStyle(Zoe.peach)
+                } else {
+                    ProgressView().tint(Zoe.peach).frame(maxWidth: .infinity, alignment: .leading)
+                }
+            } else {
+                ForEach(starters, id: \.self) { starter in
+                    Button { ask(starter) } label: {
+                        Text(starter)
+                            .font(.zoeSerif(.callout).italic())
+                            .foregroundStyle(Zoe.ink.opacity(0.9))
+                            .multilineTextAlignment(.leading)
+                            .fixedSize(horizontal: false, vertical: true)
+                            .frame(maxWidth: .infinity, alignment: .leading)
+                            .padding(.horizontal, 14)
+                            .padding(.vertical, 10)
+                            .background(Zoe.ink.opacity(0.06), in: RoundedRectangle(cornerRadius: 14, style: .continuous))
+                    }
+                    .buttonStyle(.plain)
+                }
+            }
+            HStack(spacing: 10) {
+                TextField(asked == nil ? "Or ask in your own words" : "Keep talking", text: $draft, axis: .vertical)
+                    .focused($isComposing)
+                    .lineLimit(1...3)
+                    .font(.callout)
+                    .submitLabel(.send)
+                    .onSubmit { ask(draft) }
+                    .padding(.vertical, 10)
+                    .padding(.horizontal, 14)
+                    .background(Zoe.ink.opacity(0.06), in: RoundedRectangle(cornerRadius: 18, style: .continuous))
+                Button { ask(draft) } label: {
+                    Image(systemName: "arrow.up.circle.fill")
+                        .font(.system(size: 30))
+                        .foregroundStyle(isBlank ? Zoe.locked : Zoe.peach)
+                }
+                .disabled(isBlank || companion.isSending)
+                .accessibilityLabel("Send")
+            }
         }
-        .padding(18)
+        .padding(16)
         .background(Zoe.ink.opacity(0.05), in: RoundedRectangle(cornerRadius: 20, style: .continuous))
-        .frame(maxWidth: 340)
-        .accessibilityElement(children: .ignore)
-        .accessibilityLabel("An example conversation with the companion")
+        .frame(maxWidth: 360)
+        .animation(.easeOut(duration: 0.35), value: reply?.id)
+    }
+
+    private func replyText(_ text: String) -> some View {
+        Text(text)
+            .font(.zoeSerif(.callout))
+            .foregroundStyle(Zoe.ink)
+            .lineSpacing(4)
+            .lineLimit(9)
+            .frame(maxWidth: .infinity, alignment: .leading)
+    }
+
+    private var isBlank: Bool { draft.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty }
+
+    private func ask(_ text: String) {
+        let question = text.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !question.isEmpty, !model.companion.isSending else { return }
+        isComposing = false
+        draft = ""
+        asked = question
+        sentFrom = model.companion.messages.count
+        Task { await model.companion.send(question, dayNumber: model.journey.progress.currentDay) }
     }
 }
 

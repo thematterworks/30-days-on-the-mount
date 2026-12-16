@@ -97,4 +97,18 @@ struct WordStudyTests {
             .map { $0.trimmingCharacters(in: CharacterSet(charactersIn: "'")) }
             .filter { !$0.isEmpty }
     }
+
+    @Test("Every day's word study is a word in its verse")
+    func dayWords() async throws {
+        #expect(DayWord.all.count == 31)
+        let database = try WordsDatabase()
+        for day in 1...31 {
+            let study = try #require(DayWord.for(day))
+            let verse = VerseID(book: study.verse / 1_000_000, chapter: study.verse / 1_000 % 1_000, verse: study.verse % 1_000)
+            let words = try await database.words(in: [verse])
+            #expect(words.contains { $0.form?.strongs == study.strongs }, "Day \(day): \(study.strongs) not in \(study.reference)")
+            #expect(try await database.lexicon(study.strongs) != nil)
+            #expect(study.paragraphs.count >= 1)
+        }
+    }
 }

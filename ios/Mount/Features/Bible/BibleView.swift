@@ -15,6 +15,8 @@ struct BibleView: View {
     @State private var pageWidth: CGFloat = 390
     @State private var isSwiping = false
     @State private var isTurningPage = false
+    /// Counts page turns, so each one is felt.
+    @State private var pageTurns = 0
     @State private var selection: Set<VerseID> = []
     @State private var isPickingBook = false
     @State private var isSearching = false
@@ -106,6 +108,8 @@ struct BibleView: View {
             }
             .animation(.smooth(duration: 0.3), value: selection.isEmpty)
             .sensoryFeedback(.selection, trigger: selection)
+            // A soft tap as the page goes over, like paper under a thumb.
+            .sensoryFeedback(.impact(flexibility: .soft, intensity: 0.7), trigger: pageTurns)
             .task { await bible.load() }
             .onChange(of: bible.verses) { _, _ in
                 selection = []
@@ -282,6 +286,7 @@ struct BibleView: View {
     private func turnPage(to target: ChapterRef, forward: Bool) {
         guard !isTurningPage else { return }
         isTurningPage = true
+        pageTurns += 1
         let away = forward ? -pageWidth : pageWidth
         Task {
             if reduceMotion {

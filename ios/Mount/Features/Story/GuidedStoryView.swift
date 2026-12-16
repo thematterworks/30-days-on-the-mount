@@ -2,7 +2,7 @@ import SwiftUI
 
 /// A day's guided story: the same six screens, in the same order, as
 /// components/journey/GuidedStory.tsx — Hook, Scripture, Teaching, Exegesis,
-/// Reflection, Surrender — swiped through vertically, a card at a time, like
+/// Word study, Reflection, Surrender — swiped through vertically, a card at a time, like
 /// the welcome tour (and YouVersion's guided scripture), with the very same
 /// paging. A long card — the teaching — scrolls through its full text within
 /// itself, its mark on the edge filling as it's read; pulling on past its end
@@ -15,6 +15,9 @@ struct GuidedStoryView: View {
     /// Opened from a notification: straight to "Going deeper" (midday) or
     /// the reflection (evening), past the threshold.
     var opensAt: StoryScreen?
+    /// Which half of the day: the morning's invitation, the evening's
+    /// reflection, or both, for a day being revisited.
+    @State var part: StoryPart
 
     @Environment(AppModel.self) private var model
     @Environment(\.dismiss) private var dismiss
@@ -24,8 +27,16 @@ struct GuidedStoryView: View {
     @State private var reading = StoryReading()
     @State private var hasCrossed = false
 
+    init(day: JourneyDay, opensAt: StoryScreen? = nil, part: StoryPart) {
+        self.day = day
+        self.opensAt = opensAt
+        // A notification into the evening opens the evening.
+        let evening = opensAt.map { StoryScreen.evening.contains($0) } ?? false
+        _part = State(initialValue: evening && part == .morning ? .evening : part)
+    }
+
     var body: some View {
-        let screens = StoryScreen.screens(for: day)
+        let screens = StoryScreen.screens(for: day, part: part)
         ZStack {
             if hasCrossed || !showsThreshold {
                 story(screens)
@@ -38,6 +49,13 @@ struct GuidedStoryView: View {
             }
         }
         .background(ZoeAtmosphere(glow: glow(for: screens)))
+        // From the evening, back to the morning: the same story, from its top.
+        .environment(\.showMorning, part == .evening ? {
+            withAnimation(.easeInOut(duration: 0.6)) {
+                part = .whole
+                page = 0
+            }
+        } : nil)
         .animation(.easeInOut(duration: 0.6), value: index)
         .onDisappear { model.audio.stopSpeaking() }
     }
@@ -61,6 +79,7 @@ struct GuidedStoryView: View {
     private var showsThreshold: Bool {
         model.settings.thresholdBreaths
             && opensAt == nil
+            && part != .evening
             && day.dayNumber == model.journey.progress.currentDay
             && !model.journey.hasFinished(day.dayNumber)
     }
@@ -69,7 +88,7 @@ struct GuidedStoryView: View {
     private func glow(for screens: [StoryScreen]) -> Double {
         guard hasCrossed || !showsThreshold else { return 1 }
         switch screens.indices.contains(index) ? screens[index] : .hook {
-        case .hook, .surrender: return 0.9
+        case .hook, .surrender, .eveningPrayer: return 0.9
         case .scripture: return 0.7
         default: return 0.35
         }
@@ -82,6 +101,10 @@ struct GuidedStoryView: View {
         VStack(spacing: 0) {
             topBar
             cards(screens)
+                // A fresh set of cards when the half changes (the evening
+                // opening onto the morning), not the old ones relabelled.
+                .id(part)
+                .transition(.opacity)
         }
     }
 
@@ -120,9 +143,9 @@ struct GuidedStoryView: View {
                 }
             }
             .scrollTargetLayout()
-            // A touch quicker than the scroll view's normal deceleration,
-            // still gentler than paging's snap.
-            .background(ScrollDeceleration(rate: 0.995))
+            // UIKit's fast deceleration: cards settle briskly,
+            // without paging's hard snap.
+            .background(ScrollDeceleration(rate: 0.99))
         }
         .scrollTargetBehavior(GentlePaging())
         .scrollPosition(id: $page)
@@ -160,7 +183,7 @@ struct GuidedStoryView: View {
     private func turn(by direction: Int, count: Int) {
         let next = min(max(index + direction, 0), count - 1)
         guard next != index else { return }
-        withAnimation(.smooth(duration: 0.5)) { page = next }
+        withAnimation(.smooth(duration: 0.38)) { page = next }
     }
 
     @ViewBuilder
@@ -170,9 +193,13 @@ struct GuidedStoryView: View {
         case .scripture: ScriptureScreen(day: day, isActive: isActive)
         case .teaching: TeachingScreen(day: day, isActive: isActive)
         case .exegesis: ExegesisScreen(day: day, isActive: isActive)
+        case .wordStudy: WordStudyScreen(day: day, isActive: isActive)
+        case .encouragement: EncouragementScreen(day: day, isActive: isActive)
+        case .surrender: SurrenderScreen(day: day, isActive: isActive)
+        case .comingBack: ComingBackScreen(day: day, isActive: isActive)
         case .reflection: ReflectionScreen(day: day, isActive: isActive)
         case .together: WalkingWithOthersScreen(day: day, isActive: isActive)
-        case .surrender: SurrenderScreen(day: day, isActive: isActive)
+        case .eveningPrayer: EveningPrayerScreen(day: day, isActive: isActive)
         }
     }
 }
@@ -252,15 +279,42 @@ private struct StoryPage<Content: View>: View {
     }
 }
 
-enum StoryScreen: Hashable {
-    case hook, scripture, teaching, exegesis, reflection, together, surrender
+/// A day has two halves, like a breath: the morning's invitation, carried
+/// out into the day, and the evening's reflection on how it went.
+enum StoryPart: Hashable, Sendable {
+    case morning, evening
+    /// Both halves in one story: a day being revisited.
+    case whole
+}
 
-    /// Screens with nothing to show are left out rather than rendered empty —
-    /// today that is the teaching video, which only some days have.
-    static func screens(for day: JourneyDay) -> [StoryScreen] {
-        [.hook, .scripture, .teaching, .exegesis, .reflection, .together, .surrender]
+enum StoryScreen: Hashable {
+    case hook, scripture, teaching, exegesis, wordStudy, encouragement, surrender
+    case comingBack, reflection, together, eveningPrayer
+
+    static let morning: [StoryScreen] = [.hook, .scripture, .teaching, .exegesis, .wordStudy, .encouragement, .surrender]
+    static let evening: [StoryScreen] = [.comingBack, .reflection, .together, .eveningPrayer]
+
+    /// Screens with nothing to show are left out rather than rendered empty:
+    /// the teaching video, which only some days have, and the word study,
+    /// for a day without one.
+    static func screens(for day: JourneyDay, part: StoryPart = .morning) -> [StoryScreen] {
+        let screens: [StoryScreen] = switch part {
+        case .morning: morning
+        case .evening: evening
+        // A day already lived runs straight on from the word study into
+        // the evening: no sending out again, no coming back.
+        case .whole: morning.filter { $0 != .surrender } + evening.filter { $0 != .comingBack }
+        }
+        return screens
             .filter { $0 != .teaching || day.teachingVideoURL != nil }
+            .filter { $0 != .wordStudy || DayWord.for(day.dayNumber) != nil }
+            .filter { $0 != .encouragement || day.encouragement != nil }
     }
+}
+
+extension EnvironmentValues {
+    /// From the evening's first card: open this morning's story again.
+    @Entry var showMorning: (() -> Void)?
 }
 
 /// The shared stage every story screen sits on: centered, generous margins.

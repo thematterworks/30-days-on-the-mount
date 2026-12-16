@@ -135,10 +135,10 @@ struct JourneyView: View {
             } label: {
                 Label(focusedDay > today ? "Back to today" : "Return to today",
                       systemImage: focusedDay > today ? "chevron.up" : "chevron.down")
-                    .zoeLabelStyle(Zoe.ink)
+                    .zoeLabelStyle(Zoe.inkMuted)
                     .padding(.horizontal, 16)
                     .padding(.vertical, 10)
-                    .zoeGlass(in: Capsule())
+                    .contentShape(Rectangle())
             }
             .buttonStyle(.plain)
             .padding(.bottom, 16)
@@ -214,11 +214,8 @@ private struct DayPage: View {
                     Text("Day \(day.dayNumber)")
                         .font(.zoeDisplay(34, relativeTo: .title))
                         .foregroundStyle(state == .locked ? Zoe.inkMuted : Zoe.peach)
-                    Text(day.title)
-                        .font(.zoeDisplay(54))
+                    WordSafeTitle(day.title, size: 54)
                         .foregroundStyle(state == .locked ? Zoe.inkMuted : Zoe.ink)
-                        .multilineTextAlignment(.center)
-                        .minimumScaleFactor(0.6)
                         .lineLimit(3)
                     // The day's question — the morning invitation's — as the
                     // title's subtext: what the day will ask. Only for days
@@ -275,33 +272,64 @@ private struct DayPage: View {
             Label(day.dayNumber == model.journey.progress.currentDay + 1 ? "Opens tomorrow" : "Opens in its time", systemImage: "lock")
                 .zoeLabelStyle()
         case .active, .completed:
-            VStack(spacing: 18) {
-                Button {
-                    model.open(.day(day.dayNumber))
-                } label: {
-                    Text(state == .active ? (finished ? "Return to today" : "Enter") : (finished ? "Revisit" : "Enter"))
-                        .font(.zoeSerif(.title3))
-                        .padding(.horizontal, 44)
-                        .frame(minHeight: 52)
-                        .background(state == .active && !finished ? Zoe.peach : .clear, in: Capsule())
-                        .overlay(Capsule().strokeBorder(Zoe.peach.opacity(0.7)))
-                        .foregroundStyle(state == .active && !finished ? Zoe.navy : Zoe.peach)
-                }
-                .buttonStyle(.plain)
+            // Re-reads the clock each minute, so the evening opens on its own.
+            TimelineView(.everyMinute) { context in
+                dayAction(state: state, finished: finished, hasReflection: hasReflection, now: context.date)
+            }
+        }
+    }
 
+    /// One button that moves with the day: Enter the morning, then (once
+    /// it's carried) the evening's Reflect, then Revisit. The morning is
+    /// never out of reach.
+    @ViewBuilder
+    private func dayAction(state: DayState, finished: Bool, hasReflection: Bool, now: Date) -> some View {
+        let journey = model.journey
+        let number = day.dayNumber
+        let isToday = number == journey.progress.currentDay
+        let closed = journey.hasClosedEvening(number)
+        VStack(spacing: 16) {
+            if isToday, !finished {
+                dayButton("Enter", filled: true) { model.openDay(number, part: .morning) }
+            } else if isToday, !closed {
+                if journey.isEvening(now: now) {
+                    dayButton("Reflect", filled: true) { model.openDay(number, part: .evening) }
+                } else {
+                    Text("Reflection opens this evening")
+                        .font(.zoeSerif(.body).italic())
+                        .foregroundStyle(Zoe.ink.opacity(0.8))
+                    quietLink("I'm ready to reflect now") { model.openDay(number, part: .evening) }
+                }
+                quietLink("This morning's invitation") { model.openDay(number, part: .morning) }
+            } else {
+                dayButton(finished || closed ? "Revisit" : "Enter", filled: false) {
+                    model.openDay(number, part: .whole)
+                }
                 if hasReflection {
-                    Button("What you wrote") { showsReflection = true }
-                        .font(.footnote)
-                        .foregroundStyle(Zoe.inkMuted)
-                } else if finished {
-                    Text("Carried into today").zoeLabelStyle(Zoe.peach)
-                } else if state == .completed {
-                    // Grace over streaks: a day that passed unentered isn't
-                    // missed or failed. It waits.
-                    Text("The mountain is still here").zoeLabelStyle()
+                    quietLink("What you wrote") { showsReflection = true }
                 }
             }
         }
+    }
+
+    private func dayButton(_ title: String, filled: Bool, action: @escaping () -> Void) -> some View {
+        Button(action: action) {
+            Text(title)
+                .font(.zoeSerif(.title3))
+                .padding(.horizontal, 44)
+                .frame(minHeight: 52)
+                .background(filled ? Zoe.peach : .clear, in: Capsule())
+                .overlay(Capsule().strokeBorder(Zoe.peach.opacity(0.7)))
+                .foregroundStyle(filled ? Zoe.navy : Zoe.peach)
+        }
+        .buttonStyle(.plain)
+    }
+
+    private func quietLink(_ title: String, action: @escaping () -> Void) -> some View {
+        Button(title, action: action)
+            .font(.footnote)
+            .foregroundStyle(Zoe.inkMuted)
+            .contentShape(Rectangle())
     }
 
     private func playDawnIfNeeded() {
@@ -356,7 +384,7 @@ private struct WelcomeAgainPage: View {
                 .frame(width: 120)
                 .foregroundStyle(Zoe.ink.opacity(0.7))
             Text("Where it began").zoeLabelStyle(Zoe.peach)
-            Text("The welcome")
+            Text("Welcome")
                 .font(.zoeDisplay(44))
             Text("Return to the beginning: what this is, how the days work, and the film.")
                 .font(.zoeSerif(.body).italic())

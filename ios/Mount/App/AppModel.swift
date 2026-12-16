@@ -19,6 +19,8 @@ final class AppModel {
         /// Opens at this screen rather than the beginning: "Going deeper"
         /// from the midday notification, the reflection from the evening's.
         var opensAt: StoryScreen?
+        /// Which half of the day opens. Nil: whichever the day is at.
+        var part: StoryPart?
         var id: Int { dayNumber }
     }
 
@@ -133,6 +135,7 @@ final class AppModel {
             journey.setCurrentDayForPreview(day)
         }
         if arguments.contains("-previewSummit") { journey.reachSummitForPreview() }
+        if arguments.contains("-previewCarried") { journey.carryTodayForPreview() }
         // `-previewShowcase`: the sample people and conversations used for
         // App Store screenshots. `-previewGroup` opens the sample group.
         if arguments.contains("-previewShowcase") { firstName = "Grace" }
@@ -147,7 +150,8 @@ final class AppModel {
         }
         if let index = arguments.firstIndex(of: "-previewStory"), arguments.indices.contains(index + 1),
            let day = Int(arguments[index + 1]) {
-            storyRoute = StoryRoute(dayNumber: day)
+            // The morning, unless `-previewEvening` asks for the evening.
+            storyRoute = StoryRoute(dayNumber: day, part: arguments.contains("-previewEvening") ? .evening : .morning)
         }
         #endif
 
@@ -368,6 +372,12 @@ final class AppModel {
         }
     }
 
+    /// Opens one half of a day from the journey: the morning, the evening,
+    /// or the whole day to revisit.
+    func openDay(_ number: Int, part: StoryPart) {
+        openDay(number) { StoryRoute(dayNumber: number, part: part) }
+    }
+
     func open(_ link: DeepLink) {
         // A notification, the widget or the Live Activity can open a day while
         // the welcome is still showing; stepping into the journey that way
@@ -388,7 +398,7 @@ final class AppModel {
         case .deeper(let number):
             openDay(number) { StoryRoute(dayNumber: number, opensAt: .exegesis) }
         case .reflect(let number):
-            openDay(number) { StoryRoute(dayNumber: number, opensAt: .reflection) }
+            openDay(number) { StoryRoute(dayNumber: number, part: .evening) }
         case .companion:
             // The story is a full-screen cover; it closes so the companion
             // tab is what the participant lands on.

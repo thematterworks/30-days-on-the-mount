@@ -102,7 +102,7 @@ struct TodayWidgetView: View {
                 VStack(alignment: .leading, spacing: 6) {
                     eveningLabel("Day \(snapshot.dayNumber)")
                     Text(snapshot.title)
-                        .font(.zoeSerif(.headline))
+                        .font(.system(size: ZoeType.wordSafeSize(17, for: snapshot.title, fits: 11), weight: .semibold, design: .serif))
                         .foregroundStyle(Zoe.ink.opacity(0.92))
                         .lineLimit(3)
                         .minimumScaleFactor(0.85)
@@ -228,7 +228,7 @@ struct TodayWidgetView: View {
         VStack(alignment: .leading, spacing: 6) {
             Text("Day \(snapshot.dayNumber)").zoeLabelStyle(Zoe.peach)
             Text(snapshot.title)
-                .font(.system(.headline, design: .serif))
+                .font(.system(size: ZoeType.wordSafeSize(17, for: snapshot.title, fits: 11), weight: .semibold, design: .serif))
                 .lineLimit(3)
             // The journey's mark, beneath the day's theme.
             Image("MountainLine")

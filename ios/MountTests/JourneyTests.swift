@@ -77,7 +77,17 @@ struct CurriculumTests {
     @Test func omitsTheTeachingScreenWhenThereIsNoVideo() async throws {
         let day = try #require(try await BundledCurriculumSource().loadDays().first)
         #expect(day.teachingVideoURL == nil)
-        #expect(StoryScreen.screens(for: day) == [.hook, .scripture, .exegesis, .reflection, .together, .surrender])
+        #expect(StoryScreen.screens(for: day) == [.hook, .scripture, .exegesis, .wordStudy, .surrender])
+    }
+
+    @Test func splitsTheDayIntoMorningAndEvening() async throws {
+        let day = try #require(try await BundledCurriculumSource().loadDays().first)
+        #expect(StoryScreen.screens(for: day, part: .evening) == [.comingBack, .reflection, .together, .eveningPrayer])
+        // Revisiting, the day runs from the word study straight into the evening.
+        #expect(StoryScreen.screens(for: day, part: .whole) == [.hook, .scripture, .exegesis, .wordStudy, .reflection, .together, .eveningPrayer])
+        var encouraged = day
+        encouraged.encouragement = "Keep going."
+        #expect(StoryScreen.screens(for: encouraged).contains(.encouragement))
     }
 }
 

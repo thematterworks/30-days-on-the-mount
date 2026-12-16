@@ -9,10 +9,7 @@ struct HookScreen: View {
         StoryStage {
             Text("Day \(day.dayNumber)").zoeLabelStyle(Zoe.peach)
                 .arrival(isActive, order: 0)
-            Text(day.title)
-                .font(.zoeDisplay(52))
-                .multilineTextAlignment(.center)
-                .minimumScaleFactor(0.6)
+            WordSafeTitle(day.title, size: 52)
                 .arrival(isActive, order: 1)
             Rectangle().fill(Zoe.peach.opacity(0.6)).frame(width: 32, height: 1)
                 .arrival(isActive, order: 2)
@@ -186,7 +183,8 @@ struct SurrenderScreen: View {
                         .symbolEffect(.bounce, options: .nonRepeating)
                     Text("Go in peace")
                         .font(.zoeSerif(.largeTitle))
-                    Text(isToday ? "Day \(day.dayNumber) goes with you." : "Day \(day.dayNumber) is closed.")
+                    Text(isToday ? "Day \(day.dayNumber) goes with you.\nYour reflection opens this evening." : "Day \(day.dayNumber) is closed.")
+                        .multilineTextAlignment(.center)
                         .font(.zoeSerif(.body).italic())
                         .foregroundStyle(Zoe.inkMuted)
                 }
@@ -194,6 +192,14 @@ struct SurrenderScreen: View {
             } else {
                 Text("Surrender").zoeLabelStyle(Zoe.peach)
                     .arrival(isActive, order: 0)
+                if let prayer = day.morningPrayer {
+                    Text(prayer)
+                        .font(.zoeSerif(.title3).italic())
+                        .multilineTextAlignment(.center)
+                        .lineSpacing(6)
+                        .fixedSize(horizontal: false, vertical: true)
+                        .arrival(isActive, order: 1)
+                }
                 Group {
                     if let surrender = day.surrenderText {
                         Text(surrender)

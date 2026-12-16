@@ -17,6 +17,8 @@ final class JourneyStore {
     private(set) var progress: JourneyProgress
     private(set) var loadError: String?
     private(set) var reflections: [Int: SavedReflection]
+    /// Days whose evening reflection was closed with its prayer.
+    private(set) var closedEvenings: Set<Int>
 
     private let source: any CurriculumSource
     private let service: (any JourneyService)?
@@ -25,6 +27,7 @@ final class JourneyStore {
     private static let progressKey = "journey.progress.v1"
     private static let reflectionsKey = "journey.reflections.v1"
     private static let dawnKey = "journey.lastDawnSeen.v1"
+    private static let eveningsKey = "journey.closedEvenings.v1"
 
     init(source: any CurriculumSource, service: (any JourneyService)?, liveActivity: LiveActivityController, settings: SettingsStore) {
         self.source = source
@@ -36,6 +39,7 @@ final class JourneyStore {
             ?? JourneyProgress(currentDay: 1)
         reflections = SharedStore.defaults.data(forKey: Self.reflectionsKey)
             .flatMap { try? JSONDecoder().decode([Int: SavedReflection].self, from: $0) } ?? [:]
+        closedEvenings = Set(SharedStore.defaults.array(forKey: Self.eveningsKey) as? [Int] ?? [])
     }
 
     var totalDays: Int { days.count }
@@ -117,6 +121,44 @@ final class JourneyStore {
         }
     }
 
+    // MARK: The two halves of a day
+
+    /// The hour the evening opens: eleven hours after the morning, the same
+    /// hour the evening check-in comes.
+    var eveningHour: Int { (settings.morningHour + 11) % 24 }
+
+    /// Whether it's evening now, by the participant's own rhythm: from the
+    /// evening hour until the next morning begins.
+    func isEvening(now: Date = .now, calendar: Calendar = .current) -> Bool {
+        let hour = calendar.component(.hour, from: now)
+        return eveningHour > settings.morningHour
+            ? (hour >= eveningHour || hour < settings.morningHour)
+            : (hour >= eveningHour && hour < settings.morningHour)
+    }
+
+    /// The evening is done once it's been reflected on or closed in prayer.
+    func hasClosedEvening(_ number: Int) -> Bool {
+        closedEvenings.contains(number) || reflections[number] != nil
+    }
+
+    /// The evening prayer said: the day can rest.
+    func closeEvening(of number: Int) {
+        closedEvenings.insert(number)
+        SharedStore.defaults.set(Array(closedEvenings), forKey: Self.eveningsKey)
+        if number == progress.currentDay {
+            Task { await liveActivity.rest(dayNumber: number) }
+        }
+    }
+
+    /// Which half a day opens to when nothing more specific is asked for (a
+    /// notification, the widget): today's morning until it's carried, then
+    /// its evening; an earlier day, or a finished one, whole.
+    func defaultPart(for number: Int) -> StoryPart {
+        guard number == progress.currentDay else { return .whole }
+        if !hasFinished(number) { return .morning }
+        return hasClosedEvening(number) ? .whole : .evening
+    }
+
     /// The question the Lock Screen asks in the evening. Soft and open:
     /// nothing to mark, only an invitation to say how it went.
     static let eveningQuestion = "How did today go for you?"
@@ -128,13 +170,7 @@ final class JourneyStore {
     func updateLiveActivityForTimeOfDay(now: Date = .now, calendar: Calendar = .current) async {
         guard settings.liveActivities, let today, progress.hasFinishedToday,
               reflections[today.dayNumber] == nil else { return }
-        let eveningHour = (settings.morningHour + 11) % 24
-        let hour = calendar.component(.hour, from: now)
-        // The evening runs from its hour until the next morning begins.
-        let isEvening = eveningHour > settings.morningHour
-            ? (hour >= eveningHour || hour < settings.morningHour)
-            : (hour >= eveningHour && hour < settings.morningHour)
-        guard isEvening else { return }
+        guard isEvening(now: now, calendar: calendar) else { return }
         await liveActivity.beginEveningCheckIn(today, totalDays: totalDays, prompt: Self.eveningQuestion, until: nextMorning(after: now, calendar: calendar))
     }
 
@@ -151,7 +187,8 @@ final class JourneyStore {
     func clearLocalData() {
         progress = JourneyProgress(currentDay: 1)
         reflections = [:]
-        for key in [Self.progressKey, Self.reflectionsKey, Self.dawnKey] {
+        closedEvenings = []
+        for key in [Self.progressKey, Self.reflectionsKey, Self.dawnKey, Self.eveningsKey] {
             SharedStore.defaults.removeObject(forKey: key)
         }
         publishSnapshot()
@@ -161,6 +198,13 @@ final class JourneyStore {
     /// `-previewDay N`: starts a walkthrough partway through the journey.
     func setCurrentDayForPreview(_ day: Int) {
         progress.currentDay = max(1, day)
+        persist()
+    }
+
+    /// `-previewCarried`: today's morning already carried out, so the
+    /// journey shows the evening's side of the day.
+    func carryTodayForPreview() {
+        progress.finishedStories.insert(progress.currentDay)
         persist()
     }
 

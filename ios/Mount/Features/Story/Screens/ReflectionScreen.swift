@@ -38,12 +38,17 @@ struct ReflectionScreen: View {
             } else {
                 Text("Reflect").zoeLabelStyle(Zoe.peach)
                     .arrival(isActive, order: 0)
-                Text("What came up when you tried this today?")
-                    .font(.zoeSerif(.title2))
-                    .multilineTextAlignment(.center)
-                    .lineSpacing(4)
-                    .fixedSize(horizontal: false, vertical: true)
-                    .arrival(isActive, order: 1)
+                VStack(spacing: 10) {
+                    Text("What happened?")
+                        .font(.zoeSerif(.title))
+                    Text("If you did it, what happened? If not, what got in the way?")
+                        .font(.zoeSerif(.body).italic())
+                        .foregroundStyle(Zoe.ink.opacity(0.8))
+                }
+                .multilineTextAlignment(.center)
+                .lineSpacing(4)
+                .fixedSize(horizontal: false, vertical: true)
+                .arrival(isActive, order: 1)
 
                 journal
                     .arrival(isActive, order: 2)

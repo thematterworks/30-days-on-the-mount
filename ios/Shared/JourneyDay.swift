@@ -27,6 +27,14 @@ struct JourneyDay: Codable, Identifiable, Hashable, Sendable {
     /// gentle line inviting the reader to be present with God.
     var thresholdTitle: String? = nil
     var thresholdLine: String? = nil
+    /// A short word of encouragement before the morning's prayer. Days
+    /// without one go straight from the word study to the prayer.
+    var encouragement: String? = nil
+    /// The morning's written prayer, on the card that sends the day out.
+    var morningPrayer: String? = nil
+    /// The evening's guided prayer, a line to a line. Days without their
+    /// own pray the shared one.
+    var eveningPrayer: String? = nil
 
     var id: Int { dayNumber }
 
